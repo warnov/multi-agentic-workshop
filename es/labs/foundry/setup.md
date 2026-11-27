@@ -72,19 +72,19 @@ Estos scripts pueden ser ejecutados desde nuestras máquinas locales. Pero, para
 
 2. **Iniciar sesión con Azure CLI:**
 
-   ```powershell
+   ```bash
    az login
    ```
    Esto abrirá el navegador para que te autentiques con la cuenta de Azure que se te asignó para el laboratorio. Una vez completado, la terminal mostrará la lista de suscripciones disponibles. Escoge la opción por defecto (usualmente la primera) o la que corresponda a tu tenant.
 
 3. **Verificar la suscripción activa:**
 
-   ```powershell
+   ```bash
    az account show --output table
    ```
    Confirma que la suscripción mostrada es la correcta para el taller. Si necesitas cambiarla:
    
-   ```powershell
+   ```bash
    az account set --subscription "nombre-o-id-de-la-suscripcion"
    ```
 
@@ -92,17 +92,17 @@ Estos scripts pueden ser ejecutados desde nuestras máquinas locales. Pero, para
 
 Una vez confirmado el login con el usuario adecuado a tu suscripción de Azure, ejecuta: 
 
-``` powershell
+```bash
 az bicep upgrade
 cd es/labs/foundry/setup/op-flex
-.\deploy.ps1
+pwsh ./deploy.ps1
 ```
 
 > **¿Actualizas un despliegue existente del taller?** Vuelve a ejecutar el mismo script con el nombre de tenant, el grupo de recursos y las opciones de despliegue originales. El script actualiza el runtime de la Function App y publica el ZIP de .NET 10 en la misma ejecución. No basta con publicar el ZIP si la aplicación sigue configurada para .NET 8.
 
 Después de esto, el script te preguntará interactivamente por los parámetros de tu despliegue. Presiona **Enter** para aceptar el valor por defecto en el caso de la zona y grupo de recursos. Aquí puedes ver un ejemplo de una ejecución:
 
-``` powershell
+```text
 TenantName: 3345
 Presiona Enter para default.
 Location [eastus]: 
@@ -114,7 +114,7 @@ FabricWarehouseDatabase: retail_sqldatabase_danrdol6ases3c-6d18d61e-43a5-4281-a7
 
 La siguiente confirmación se te presentará:
 
-``` powershell
+```text
 ========================================
  Taller Multi-Agéntico - Despliegue
  Plan: Flex Consumption (FC1 / Linux)
@@ -141,7 +141,7 @@ Luego de esto comenzarás a ver el progreso del despliegue y se te informará ac
 
 Después del despliegue, verifica que los recursos se crearon correctamente:
 
-```powershell
+```bash
 az resource list --resource-group rg-contoso-retail --output table
 ```
 
@@ -171,19 +171,13 @@ Para que los agentes puedan crearse y ejecutarse en Microsoft Foundry, tu usuari
 
 Ejecuta los siguientes comandos para asignar el rol (reemplaza `{suffix}` con tu sufijo de 5 caracteres):
 
-```powershell
-# Obtener tu nombre de usuario (UPN)
-$upn = az account show --query "user.name" -o tsv
-
-# Asignar el rol Cognitive Services User sobre el recurso de AI Services
-az role assignment create `
-    --assignee $upn `
-    --role "Cognitive Services User" `
-    --scope "/subscriptions/$(az account show --query id -o tsv)/resourceGroups/rg-contoso-retail/providers/Microsoft.CognitiveServices/accounts/ais-contosoretail-{suffix}"
+```bash
+# Asignar el rol Cognitive Services User sobre el recurso de AI Services a tu propio usuario
+az role assignment create --assignee "$(az account show --query user.name -o tsv)" --role "Cognitive Services User" --scope "/subscriptions/$(az account show --query id -o tsv)/resourceGroups/rg-contoso-retail/providers/Microsoft.CognitiveServices/accounts/ais-contosoretail-{suffix}"
 ```
 
 > **Nota:** Si no conoces el nombre exacto del recurso, puedes averiguarlo con:
-> ```powershell
+> ```bash
 > az cognitiveservices account list --resource-group rg-contoso-retail --query "[].name" -o tsv
 > ```
 >
@@ -198,14 +192,8 @@ El deployer de Julie crea esa asignación por ti, así que **tu propio usuario t
 - **Foundry Project Manager** en el ámbito del proyecto, o
 - **Owner** en el grupo de recursos `rg-contoso-retail`.
 
-```powershell
-$sub = az account show --query id -o tsv
-$upn = az account show --query "user.name" -o tsv
-
-az role assignment create `
-    --assignee $upn `
-    --role "Foundry Project Manager" `
-    --scope "/subscriptions/$sub/resourceGroups/rg-contoso-retail/providers/Microsoft.CognitiveServices/accounts/ais-contosoretail-{suffix}/projects/aip-contosoretail-{suffix}"
+```bash
+az role assignment create --assignee "$(az account show --query user.name -o tsv)" --role "Foundry Project Manager" --scope "/subscriptions/$(az account show --query id -o tsv)/resourceGroups/rg-contoso-retail/providers/Microsoft.CognitiveServices/accounts/ais-contosoretail-{suffix}/projects/aip-contosoretail-{suffix}"
 ```
 
 > Si no puedes obtener estos permisos, el deployer no falla: imprime el comando `az role assignment create` exacto para que lo ejecute un administrador. Ver el Lab 4 para los detalles.
@@ -217,7 +205,7 @@ az role assignment create `
 El script `setup/assign-role.sh` los asigna junto con *Cognitive Services User*. Ejecútalo una vez que haya terminado el despliegue (es seguro volver a ejecutarlo):
 
 ```bash
-cd labs/foundry/setup
+cd es/labs/foundry/setup
 bash assign-role.sh
 ```
 

@@ -28,13 +28,14 @@ workshop attendees.
   provisioning and use it to publish the Functions package.
 - Updated the shared Codespaces image and the localized installation and lab
   guides. Anne/A2A still uses Python 3.12; its Windows setup documents `tzdata`.
-- Rewrote the commands of Labs 3 and 4 and of the Foundry troubleshooting guide
-  (EN, ES, PT) so that they can be pasted into the default Codespaces terminal
-  (bash): PowerShell scripts are called as `pwsh ./script.ps1`, multi-line commands
-  use `\`, variables use bash syntax, Windows paths became `/workspaces/...` paths,
-  and the code-only publish (Option B) builds the zip with `zip` instead of
-  `Compress-Archive`. `setup.md` and `README.en.md` remain the PowerShell guides for
-  local machines.
+- Rewrote the commands of `setup.md` (EN, ES, PT), `README.en.md`, Labs 3 and 4 and
+  the Foundry troubleshooting guide so that they can be pasted into the default
+  Codespaces terminal (bash): PowerShell scripts are called as `pwsh ./script.ps1`,
+  multi-line commands use `\`, variables use bash syntax or are replaced by `$(...)`,
+  Windows paths became repository-relative or `/workspaces/...` paths, and the
+  code-only publish (Option B) builds the zip with `zip` instead of `Compress-Archive`.
+  The single-line commands also run unchanged in PowerShell 7. Also fixed the
+  `assign-role.sh` path in `setup.md` and a truncated command block in `README.en.md`.
 
 Verified locally: all three Release solutions built with an isolated .NET 10
 SDK and runtime. All three Functions packages contained the host files, the

@@ -101,7 +101,7 @@ Before running any deployment script, you must authenticate to Azure from the te
 
 2. **Sign in with Azure CLI:**
 
-   ```powershell
+   ```bash
    az login
    ```
 
@@ -109,13 +109,13 @@ Before running any deployment script, you must authenticate to Azure from the te
 
 3. **Verify the active subscription:**
 
-   ```powershell
+   ```bash
    az account show --output table
    ```
 
    Confirm that the displayed subscription is the correct one for the workshop. If you need to change it:
 
-   ```powershell
+   ```bash
    az account set --subscription "subscription-name-or-id"
    ```
 
@@ -159,8 +159,8 @@ Both scripts (`op-flex/deploy.ps1` and `op-consumption/deploy.ps1`) accept the s
 
 If you run the script with only `-TenantName`:
 
-```powershell
-.\deploy.ps1 -TenantName "your-temporary-tenant"
+```bash
+pwsh ./deploy.ps1 -TenantName "your-temporary-tenant"
 ```
 
 The script will prompt you interactively for the optional parameters. Press **Enter** to accept the default value shown in brackets:
@@ -185,14 +185,16 @@ If you provide only one of the two Fabric parameters, the script will prompt for
 
 If you pass all parameters via the command line, the script will not prompt for anything:
 
-```powershell
-.\deploy.ps1 `
-  -TenantName "your-temporary-tenant" `
-  -Location "eastus" `
-  -ResourceGroupName "rg-contoso-retail" `
-  -FabricWarehouseSqlEndpoint "xyz.datawarehouse.fabric.microsoft.com" `
+```bash
+pwsh ./deploy.ps1 \
+  -TenantName "your-temporary-tenant" \
+  -Location "eastus" \
+  -ResourceGroupName "rg-contoso-retail" \
+  -FabricWarehouseSqlEndpoint "xyz.datawarehouse.fabric.microsoft.com" \
   -FabricWarehouseDatabase "retail_sqldatabase_xxx"
 ```
+
+> In a PowerShell terminal, write the command on a single line (or end each line with a backtick instead of `\`).
 
 > **Note:** If you do not provide the Fabric parameters, the deployment **does not fail**. It skips configuring the SQL connection and shows a warning to configure it manually later. The SQL connection is only needed for Lab 4 (Julie) and the `SqlExecutor` Function App.
 
@@ -204,25 +206,27 @@ Modern Linux-based model with Managed Identity authentication. The Storage Accou
 
 > **Note:** The Flex Consumption SCM endpoint may take time to become available (DNS resolution). The deployment script includes retry logic and automatic wait.
 
-1. **Open a PowerShell terminal** at the root of the repository.
+1. **Open a terminal** at the root of the repository (bash, or PowerShell 7).
 
 2. **Navigate to the Flex Consumption folder:**
 
-   ```powershell
+   ```bash
    cd en/labs/foundry/setup/op-flex
    ```
 
 3. **Run the deployment script** with your tenant name (and optionally the Fabric parameters):
 
-   ```powershell
-  ric>" `
+   ```bash
+   pwsh ./deploy.ps1 \
+     -TenantName "your-temporary-tenant" \
+     -FabricWarehouseSqlEndpoint "<endpoint-sql-fabric>" \
      -FabricWarehouseDatabase "<database-warehouse>"
    ```
 
     You can also run just:
 
-    ```powershell
-    .\deploy.ps1 -TenantName "your-temporary-tenant"
+    ```bash
+    pwsh ./deploy.ps1 -TenantName "your-temporary-tenant"
     ```
 
 4. **Review the output.** When finished, the script displays the names and URLs of all created resources. Take note of these values, as you will need them in the labs.
@@ -233,27 +237,27 @@ Modern Linux-based model with Managed Identity authentication. The Storage Accou
 
 This alternative is available in the Spanish workshop folder only. It uses .NET 10 isolated on Windows Y1; Linux Consumption does not support .NET 10. The plan uses connection string authentication and requires a pre-created Azure Files share (included in the Bicep).
 
-1. **Open a PowerShell terminal** at the root of the repository.
+1. **Open a terminal** at the root of the repository (bash, or PowerShell 7).
 
 2. **Navigate to the Consumption folder:**
 
-   ```powershell
+   ```bash
    cd es/labs/foundry/setup/op-consumption
    ```
 
 3. **Run the deployment script** with your tenant name (and optionally the Fabric parameters):
 
-   ```powershell
-   .\deploy.ps1 `
-     -TenantName "your-temporary-tenant" `
-     -FabricWarehouseSqlEndpoint "<endpoint-sql-fabric>" `
+   ```bash
+   pwsh ./deploy.ps1 \
+     -TenantName "your-temporary-tenant" \
+     -FabricWarehouseSqlEndpoint "<endpoint-sql-fabric>" \
      -FabricWarehouseDatabase "<database-warehouse>"
    ```
 
     You can also run just:
 
-    ```powershell
-    .\deploy.ps1 -TenantName "your-temporary-tenant"
+    ```bash
+    pwsh ./deploy.ps1 -TenantName "your-temporary-tenant"
     ```
 
 4. **Review the output.** When finished, the script displays the names and URLs of all created resources.
@@ -264,7 +268,7 @@ This alternative is available in the Spanish workshop folder only. It uses .NET 
 
 After deployment, verify that the resources were created correctly:
 
-```powershell
+```bash
 az resource list --resource-group rg-contoso-retail --output table
 ```
 
@@ -276,19 +280,13 @@ For agents to be created and executed in Azure AI Foundry, your user needs the *
 
 Run the following commands to assign the role (replace `{suffix}` with your 5-character suffix):
 
-```powershell
-# Get your user name (UPN)
-$upn = az account show --query "user.name" -o tsv
-
-# Assign the Cognitive Services User role on the AI Services resource
-az role assignment create `
-    --assignee $upn `
-    --role "Cognitive Services User" `
-    --scope "/subscriptions/$(az account show --query id -o tsv)/resourceGroups/rg-contoso-retail/providers/Microsoft.CognitiveServices/accounts/ais-contosoretail-{suffix}"
+```bash
+# Assign the Cognitive Services User role on the AI Services resource to your own user
+az role assignment create --assignee "$(az account show --query user.name -o tsv)" --role "Cognitive Services User" --scope "/subscriptions/$(az account show --query id -o tsv)/resourceGroups/rg-contoso-retail/providers/Microsoft.CognitiveServices/accounts/ais-contosoretail-{suffix}"
 ```
 
 > **Note:** If you do not know the exact resource name, you can find it with:
-> ```powershell
+> ```bash
 > az cognitiveservices account list --resource-group rg-contoso-retail --query "[].name" -o tsv
 > ```
 >
@@ -307,7 +305,7 @@ To let it do so, your own user needs **Foundry Project Manager** at the project 
 The `setup/assign-role.sh` script assigns them together with *Cognitive Services User*:
 
 ```bash
-cd setup
+cd en/labs/foundry/setup
 bash assign-role.sh
 ```
 
