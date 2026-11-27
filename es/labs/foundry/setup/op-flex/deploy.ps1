@@ -173,7 +173,7 @@ if (-not [string]::IsNullOrWhiteSpace($TenantName)) {
   "outputs": { "s": { "type": "string", "value": "[substring(uniqueString(parameters('t')),0,5)]" } }
 }
 '@
-    $suffixTempFileForPreserve = Join-Path $env:TEMP "suffix-calc-preserve.json"
+    $suffixTempFileForPreserve = Join-Path ([System.IO.Path]::GetTempPath()) "suffix-calc-preserve.json"
     [System.IO.File]::WriteAllText($suffixTempFileForPreserve, $suffixTemplateForPreserve, [System.Text.UTF8Encoding]::new($false))
     $suffixForNames = az deployment group create `
         --resource-group $ResourceGroupName `
@@ -212,7 +212,7 @@ $suffixTemplate = @'
   "outputs": { "s": { "type": "string", "value": "[substring(uniqueString(parameters('t')),0,5)]" } }
 }
 '@
-$suffixTempFile = Join-Path $env:TEMP "suffix-calc.json"
+$suffixTempFile = Join-Path ([System.IO.Path]::GetTempPath()) "suffix-calc.json"
 [System.IO.File]::WriteAllText($suffixTempFile, $suffixTemplate, [System.Text.UTF8Encoding]::new($false))
 $suffixResult = az deployment group create `
     --resource-group $ResourceGroupName `
@@ -409,7 +409,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 # Crear zip para deployment
-$zipPath = Join-Path $env:TEMP "fxcontosoretail-publish.zip"
+$zipPath = Join-Path ([System.IO.Path]::GetTempPath()) "fxcontosoretail-publish.zip"
 if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
 Compress-Archive -Path "$publishDir\*" -DestinationPath $zipPath -Force
 
