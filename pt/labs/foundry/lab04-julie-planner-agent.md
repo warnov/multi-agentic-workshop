@@ -814,9 +814,9 @@ A ferramenta que o agente enxerga se chama `knowledge_base_retrieve`, a que o Fo
 
 O Foundry IQ adiciona um recurso cobrado ao laboratório, e você escolhe a camada dele ao implantar:
 
-```powershell
-.\deploy.ps1 -TenantName "<seu-tenant-temporario>"                      # basic (padrão)
-.\deploy.ps1 -TenantName "<seu-tenant-temporario>" -SearchSku free      # sem custo, mas com uma pegadinha
+```bash
+pwsh ./deploy.ps1 -TenantName "<seu-tenant-temporario>"                      # basic (padrão)
+pwsh ./deploy.ps1 -TenantName "<seu-tenant-temporario>" -SearchSku free      # sem custo, mas com uma pegadinha
 ```
 
 | `searchSku` | Custo | Notas |
@@ -965,7 +965,7 @@ O `MarketingAgent` agora consulta um catálogo de produtos, então duas coisas p
 
 **1. Implante os recursos do Foundry IQ.** Execute o script de implantação novamente, a partir da pasta `setup/op-flex`. Ele é idempotente: mantém o que você já tem e só adiciona o serviço de busca, o deployment de embeddings, o container `knowledge`, as três funções e a conexão do projeto.
 
-```powershell
+```bash
 cd /workspaces/multi-agentic-workshop/pt/labs/foundry/setup/op-flex
 pwsh ./deploy.ps1 -TenantName "<seu-tenant-temporario>"
 ```

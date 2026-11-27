@@ -810,9 +810,9 @@ La herramienta que ve el agente se llama `knowledge_base_retrieve`, la que usa F
 
 Foundry IQ añade un recurso facturable al laboratorio, y eliges su nivel cuando despliegas:
 
-```powershell
-.\deploy.ps1 -TenantName "<tu-tenant-temporal>"                      # basic (por defecto)
-.\deploy.ps1 -TenantName "<tu-tenant-temporal>" -SearchSku free      # sin costo, con una trampa
+```bash
+pwsh ./deploy.ps1 -TenantName "<tu-tenant-temporal>"                      # basic (por defecto)
+pwsh ./deploy.ps1 -TenantName "<tu-tenant-temporal>" -SearchSku free      # sin costo, con una trampa
 ```
 
 | `searchSku` | Costo | Notas |
@@ -961,7 +961,7 @@ Antes de ejecutar, confirma que ya completaste la sección **Configuración manu
 
 **1. Despliega los recursos de Foundry IQ.** Ejecuta de nuevo el script de despliegue, desde la carpeta `setup/op-flex`. Es idempotente: conserva lo que ya tienes y solo agrega el servicio de búsqueda, el deployment de embeddings, el container `knowledge`, los tres roles y la conexión del proyecto.
 
-```powershell
+```bash
 cd /workspaces/multi-agentic-workshop/es/labs/foundry/setup/op-flex
 pwsh ./deploy.ps1 -TenantName "<tu-tenant-temporal>"
 ```

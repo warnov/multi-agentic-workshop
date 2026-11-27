@@ -22,13 +22,13 @@ El sufijo se genera de forma determinista a partir del `TenantName` enviado al s
 
 Confirma la suscripción activa:
 
-```powershell
+```bash
 az account show --output table
 ```
 
 Si es necesario, selecciona la suscripción correcta:
 
-```powershell
+```bash
 az account set --subscription "<nombre-o-id-de-la-suscripcion>"
 ```
 
@@ -36,10 +36,10 @@ az account set --subscription "<nombre-o-id-de-la-suscripcion>"
 
 Antes de eliminar el Resource Group, guarda el nombre, la ubicación y el Resource Group del recurso de Foundry:
 
-```powershell
-az cognitiveservices account list `
-  --resource-group rg-contoso-retail `
-  --query "[].{Name:name, Location:location, ResourceGroup:resourceGroup}" `
+```bash
+az cognitiveservices account list \
+  --resource-group rg-contoso-retail \
+  --query "[].{Name:name, Location:location, ResourceGroup:resourceGroup}" \
   --output table
 ```
 
@@ -51,9 +51,9 @@ De forma predeterminada, los valores esperados son:
 
 ## Paso 2 - Elimina el Resource Group
 
-```powershell
-az group delete `
-  --name rg-contoso-retail `
+```bash
+az group delete \
+  --name rg-contoso-retail \
   --yes
 ```
 
@@ -61,9 +61,9 @@ Espera a que termine la eliminación antes de buscar el recurso eliminado tempor
 
 ## Paso 3 - Busca el recurso de Foundry eliminado temporalmente
 
-```powershell
-az cognitiveservices account list-deleted `
-  --query "[].{Name:name, Location:location, ResourceGroup:resourceGroup}" `
+```bash
+az cognitiveservices account list-deleted \
+  --query "[].{Name:name, Location:location, ResourceGroup:resourceGroup}" \
   --output table
 ```
 
@@ -73,10 +73,10 @@ El recurso puede tardar algunos minutos en aparecer. Si no aparece de inmediato,
 
 Reemplaza `<suffix>` y la ubicación cuando sea necesario:
 
-```powershell
-az cognitiveservices account purge `
-  --name ais-contosoretail-<suffix> `
-  --resource-group rg-contoso-retail `
+```bash
+az cognitiveservices account purge \
+  --name ais-contosoretail-<suffix> \
+  --resource-group rg-contoso-retail \
   --location eastus
 ```
 
@@ -87,9 +87,9 @@ El valor de `--resource-group` debe ser el nombre del Resource Group original, a
 
 ## Paso 5 - Verifica la purga
 
-```powershell
-az cognitiveservices account list-deleted `
-  --query "[?name=='ais-contosoretail-<suffix>']" `
+```bash
+az cognitiveservices account list-deleted \
+  --query "[?name=='ais-contosoretail-<suffix>']" \
   --output table
 ```
 
