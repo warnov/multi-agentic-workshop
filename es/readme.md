@@ -48,7 +48,7 @@ Ejemplos de preguntas operativas:
 
 El flujo analítico responde a preguntas de carácter estratégico y exploratorio. Aquí el objetivo no es explicar un caso puntual, sino identificar señales relevantes que ayuden a priorizar acciones y generar planes concretos.
 
-En este flujo, **Julie** (Foundry) actúa como agente orquestador de campañas de marketing, definido como un `workflow`. Julie coordina un flujo de 5 pasos: (1) extrae el filtro de segmento de clientes del prompt del usuario, (2) invoca a **SqlAgent** para generar la consulta T-SQL correspondiente, (3) ejecuta el T-SQL contra la base de datos de Fabric vía la herramienta OpenAPI (`SqlExecutor` de la Azure Function `FxContosoRetail`), (4) para cada cliente retornado, invoca a **MarketingAgent** (que usa Web Search para encontrar eventos relevantes y genera un mensaje de marketing personalizado), y (5) organiza todo como un JSON de campaña de correos electrónicos.
+En este flujo, **Julie** (Foundry) actúa como agente orquestador de campañas de marketing, definido como un `workflow`. Julie coordina un flujo de 5 pasos: (1) extrae el filtro de segmento de clientes del prompt del usuario, (2) invoca a **SqlAgent** para generar la consulta T-SQL correspondiente, (3) ejecuta el T-SQL contra la base de datos de Fabric vía la herramienta OpenAPI (`SqlExecutor` de la Azure Function `FxContosoRetail`), (4) para cada cliente retornado, invoca a **MarketingAgent** (que usa Web Search para encontrar eventos relevantes y el catálogo de productos de Contoso en Foundry IQ para recomendar productos reales, y genera un mensaje de marketing personalizado), y (5) organiza todo como un JSON de campaña de correos electrónicos.
 
 Ejemplos de preguntas analíticas y de planificación:
 
@@ -80,7 +80,7 @@ Puedes consultar la documentación completa aquí: [Database Documentation](../a
 - **Anders (Executor Agent)**
   Ejecuta acciones operativas invocando servicios externos mediante una herramienta OpenAPI. Recibe datos de órdenes y llama al endpoint `OrdersReporter` de la Azure Function `FxContosoRetail`, que genera un reporte HTML y lo publica en Blob Storage, retornando la URL del documento. Usa el SDK `Azure.AI.Projects` con un modelo GPT-5.1 para interpretar la solicitud, construir el payload JSON y orquestar la llamada a la API.
 - **Julie (Planner Agent)**
-  Agente orquestador de campañas de marketing definido como `kind: "workflow"`. Coordina 3 herramientas: **SqlAgent** (`type: "agent"`) que genera consultas T-SQL a partir de lenguaje natural, y tiene una Azure Function como tool llamada **SqlExecutor** (`type: "openapi"`) que ejecuta el SQL contra la base de datos de Fabric. Dicha función también se encuentra en la Function App `FxContosoRetail` usada previamente por Anders. Finalmente tenemos al **MarketingAgent** (`type: "agent"`) que usa Web Search para encontrar eventos relevantes y genera mensajes de marketing personalizados por cliente. El resultado final es un JSON de campaña con correos electrónicos listos para enviar.
+  Agente orquestador de campañas de marketing definido como `kind: "workflow"`. Coordina 3 herramientas: **SqlAgent** (`type: "agent"`) que genera consultas T-SQL a partir de lenguaje natural, y tiene una Azure Function como tool llamada **SqlExecutor** (`type: "openapi"`) que ejecuta el SQL contra la base de datos de Fabric. Dicha función también se encuentra en la Function App `FxContosoRetail` usada previamente por Anders. Finalmente tenemos al **MarketingAgent** (`type: "agent"`) que usa Web Search para encontrar eventos relevantes y el catálogo de productos de Contoso (una base de conocimiento de Foundry IQ) para recomendar productos reales, y genera mensajes de marketing personalizados por cliente. El resultado final es un JSON de campaña con correos electrónicos listos para enviar.
 
 ### <a id="capa-orquestacion"></a>Copilot Studio – Capa de orquestación
 
@@ -117,7 +117,7 @@ El workshop está dividido en laboratorios independientes pero conectados, organ
 
 - [Setup de infraestructura de Foundry](./labs/foundry/codespaces-setup.md)
 - [Lab 3 – Agente Anders: soporte OpenAPI, despliegue de Function App y ejecución del agente executor](./labs/foundry/lab03-anders-executor-agent.md)
-- [Lab 4 – Agente Julie: workflow agent con sub-agentes SqlAgent y MarketingAgent](./labs/foundry/lab04-julie-planner-agent.md)
+- [Lab 4 – Agente Julie: agente workflow hospedado con sub-agentes SqlAgent y MarketingAgent, Web Search y un catálogo de productos en Foundry IQ](./labs/foundry/lab04-julie-planner-agent.md)
 
 ### 3. Laboratorios de Copilot Studio
 

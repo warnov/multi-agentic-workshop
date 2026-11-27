@@ -4,8 +4,11 @@ set -euo pipefail
 # Evita que Git Bash (MINGW) convierta el argumento --scope "/subscriptions/..." en una ruta Windows.
 export MSYS_NO_PATHCONV=1
 
-# Asigna el rol "Cognitive Services User" a tu usuario sobre el recurso de AI Services,
-# necesario para crear y ejecutar los agentes en Foundry.
+# Asigna a tu usuario los roles necesarios para crear y ejecutar los agentes en Foundry:
+#   - Cognitive Services User (recurso de AI Services): crear y ejecutar agentes.
+#   - Search Service Contributor + Search Index Data Contributor, y
+#     Storage Blob Data Contributor (grupo de recursos): permiten que JulieAgent cree
+#     la base de conocimiento de Foundry IQ y suba el catalogo de productos (Lab 4).
 
 # 0. Asegurar que hay una suscripcion activa (evita el error MissingSubscription)
 subId=$(az account show --query id -o tsv 2>/dev/null | tr -d '\r' || true)
@@ -34,4 +37,14 @@ az role assignment create \
     --role "Cognitive Services User" \
     --scope "/subscriptions/$subId/resourceGroups/rg-contoso-retail/providers/Microsoft.CognitiveServices/accounts/$aisName"
 
-echo "Rol asignado. Espera ~1 minuto a que se propague antes de ejecutar los agentes."
+# 4. Roles de Foundry IQ (plano de datos: Owner no los incluye), asignados sobre el grupo de recursos
+for role in "Search Service Contributor" "Search Index Data Contributor" "Storage Blob Data Contributor"; do
+    az role assignment create \
+        --assignee-object-id "$objectId" \
+        --assignee-principal-type User \
+        --role "$role" \
+        --scope "/subscriptions/$subId/resourceGroups/rg-contoso-retail" \
+        --output none
+done
+
+echo "Roles asignados. Espera ~1 minuto a que se propaguen antes de ejecutar los agentes."

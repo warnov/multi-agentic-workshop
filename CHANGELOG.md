@@ -9,6 +9,79 @@ This file is intentionally **English-only and not duplicated** under `en/`, `es/
 `pt/`: unlike the lab documents, it targets maintainers/architects rather than
 workshop attendees.
 
+## [Foundry IQ] — 2026-11-26: product catalog knowledge base for `MarketingAgent`
+
+Adds **Foundry IQ** (the new name of Azure AI Search) to Lab 4 as an integral part
+of the flow, not as an optional challenge: `MarketingAgent` now recommends real
+Contoso products, with prices, instead of ending every message with a generic
+"visit our catalog". Applied identically across `en/`, `es/`, `pt/`.
+
+### Added
+
+- **Infrastructure (`main.bicep`, `deploy.ps1`, `deployFromAzure.ps1`; `op-consumption`
+  too in `es/`)**: a search service `srch-contosoretail-{suffix}`, an
+  `embedding-deployment` (`text-embedding-3-small`), a `knowledge` blob container, a
+  project connection `foundryiq-kb-connection` (`RemoteTool`, project managed identity)
+  and three role assignments: *Storage Blob Data Reader* and *Cognitive Services User*
+  for the search service identity, *Search Index Data Reader* for the project identity.
+  No keys are used anywhere. The tier is the new **`searchSku`** parameter
+  (`-SearchSku` in the scripts), `basic` by default: `free` allows one service per
+  subscription and fails with `ServiceQuotaExceeded` when the subscription already has one.
+- **`JulieAgent/Program.cs`**: an idempotent step, run on every execution, uploads
+  `product-catalog.md`, creates the knowledge source and the knowledge base through the
+  generally available REST contract (`api-version=2026-10-01`), re-runs the generated
+  indexer and waits for it. It talks to Search and Storage with plain `HttpClient` and an
+  Entra token, so no new package is needed. A missing role produces a message with the
+  exact roles to assign.
+- **`JulieAgent/product-catalog.md`**: the catalog, with one section per `CategoryName` of
+  the sample database that customers actually buy (*Road Bikes*, *Helmets*, *Camping
+  Stoves*, *Wheels*...) and its list prices. The file is identical in the three languages.
+- **`appsettings.json` (`JulieAgent`)**: `SearchEndpoint` and `StorageAccountName`.
+- **`assign-role.sh`**: also assigns *Search Service Contributor*, *Search Index Data
+  Contributor* and *Storage Blob Data Contributor* to the user on the resource group.
+  Owner does not include these data-plane roles.
+- **Lab 4 documentation**: a *Knowledge Bases (Foundry IQ)* concept, a full
+  *Foundry IQ: how MarketingAgent knows the product catalog* section, and two new steps:
+  *Step 3: Make sure the Foundry IQ prerequisites exist* and *Step 6: Explore the
+  knowledge base*. Also updated `README`, `setup.md`, `codespaces-setup.md` and the
+  root `readme.md` of each language.
+
+### Changed
+
+- **`MarketingAgent`** now has two MCP tools: Web Search (Toolbox) and the catalog
+  (`McpTool` + `ProjectConnectionId` + `AsProjectTool`). Its prompt maps the customer's
+  category to events and tells the agent to recommend **only** products returned by the
+  catalog; a category without products produces a message with no invented product.
+  `GetAgentDefinition` takes two extra arguments (the knowledge base MCP endpoint and the
+  connection name).
+- **`JulieHosted/Program.cs`**: `WriteCampaign` removes the citation markers
+  (`【6:0†source】`) from each message body. The model writes them inline even when the prompt
+  forbids it, so the guarantee lives in code, where Julie already owns the output format.
+- **Deployments on the Foundry account are chained** (project → GPT → embeddings) to avoid
+  `RequestConflict` between concurrent operations on the same account.
+
+### Design decisions
+
+- **`minimal` retrieval reasoning effort and `extractiveData` output.** The agent's own
+  model already plans the queries, so no planning model is deployed or authorized. At the
+  time of writing `gpt-5.1` was not among the models accepted by a knowledge base on the
+  GA contract. A `minimal` knowledge base accepts search *intents*, not chat messages.
+- **The knowledge source is created without a chat completion model**, which avoids
+  coupling the ingestion to the GPT model name. `contentExtractionMode` is `minimal`.
+- **Infrastructure in Bicep, data-plane objects in code**, same split as the Toolbox. The
+  names of the container, knowledge base and connection exist in both places and must
+  match.
+- **Cost**: Search is the only new billable resource (`basic` is about US$2.5/day).
+- **Not used on purpose**: Web IQ (access conditions are not universal) and Fabric IQ /
+  Work IQ (outside the Foundry labs).
+
+### Verified
+
+Deployed end to end with `deploy.ps1 -SearchSku basic` in a clean resource group: Bicep,
+catalog indexing (11 chunks), project connection, `MarketingAgent` with both tools, hosted
+Julie and a full campaign. Re-running `JulieAgent` was verified to be idempotent.
+Latency per message with both tools is about 15–25 s.
+
 ## [V2-FY27] — 2026-09-23: Julie hosted agent + Toolbox/Web Search/MCP migration
 
 This entry covers the branch `V2-FY27`, which evolves **Lab 4 (Julie)** and, as a

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Azure.AI.Projects;
 using Azure.Identity;
 using Microsoft.Agents.AI;
@@ -267,6 +268,10 @@ internal sealed class QueryCustomers(AIAgent sqlAgent, string dataMode)
 [YieldsOutput(typeof(string))]
 internal sealed class WriteCampaign(AIAgent marketingAgent) : Executor<CustomerQuery>("write-campaign")
 {
+    // Web Search y el catálogo de Foundry IQ hacen que el modelo agregue marcadores de cita
+    // como 【6:0†source】. El cuerpo de un correo debe ser texto plano, así que Julie los elimina.
+    private static readonly Regex CitationMarker = new(@"\s*【[^】]*】", RegexOptions.Compiled);
+
     public override async ValueTask HandleAsync(
         CustomerQuery query,
         IWorkflowContext context,
@@ -289,7 +294,7 @@ internal sealed class WriteCampaign(AIAgent marketingAgent) : Executor<CustomerQ
             {
                 to = customer.Email,
                 subject = $"{customer.FirstName}, novedades en {customer.FavoriteCategory}",
-                body = reply.Text
+                body = CitationMarker.Replace(reply.Text, string.Empty).Trim()
             });
         }
 

@@ -36,6 +36,26 @@ param gptDeploymentName string = 'gpt-deployment'
 @description('Capacidad del deployment (tokens por minuto en miles).')
 param gptDeploymentCapacity int = 30
 
+@description('Nivel de precio del servicio Foundry IQ (Azure AI Search) que usa MarketingAgent para el catálogo de productos. "basic" (~US$2.5/día) funciona en cualquier suscripción. "free" no cuesta nada pero está limitado a UN servicio por suscripción, así que el despliegue falla si ya tienes uno.')
+@allowed([
+  'free'
+  'basic'
+  'standard'
+])
+param searchSku string = 'basic'
+
+@description('Modelo de embeddings que usa Foundry IQ para vectorizar el catálogo de productos.')
+param embeddingModelName string = 'text-embedding-3-small'
+
+@description('Versión del modelo de embeddings.')
+param embeddingModelVersion string = '1'
+
+@description('Nombre del deployment de embeddings (independiente del nombre del modelo).')
+param embeddingDeploymentName string = 'embedding-deployment'
+
+@description('Capacidad del deployment de embeddings (tokens por minuto en miles).')
+param embeddingDeploymentCapacity int = 30
+
 @description('Endpoint SQL del Warehouse de Fabric (sin protocolo), por ejemplo: xyz.datawarehouse.fabric.microsoft.com')
 param fabricWarehouseSqlEndpoint string = ''
 
@@ -56,6 +76,19 @@ var appServicePlanName = 'asp-contosoretail-${suffix}'
 var functionAppName = 'func-contosoretail-${suffix}'
 var aiFoundryName = 'ais-contosoretail-${suffix}'
 var aiProjectName = 'aip-contosoretail-${suffix}'
+var searchServiceName = 'srch-contosoretail-${suffix}'
+
+// Nombres de Foundry IQ (base de conocimiento). JulieAgent/Program.cs crea la
+// knowledge source y la knowledge base con estos mismos nombres: mantén ambos en sincronía.
+var knowledgeContainerName = 'knowledge'
+var knowledgeBaseName = 'contoso-catalog-kb'
+var knowledgeBaseConnectionName = 'foundryiq-kb-connection'
+var searchApiVersion = '2026-10-01'
+
+// IDs de definiciones de roles integrados
+var storageBlobDataReaderRoleId = '2a2b9908-6ea1-4ae2-8e65-a410df84e7d1'
+var cognitiveServicesUserRoleId = 'a97b65f3-24c7-4388-baec-2e87135dc908'
+var searchIndexDataReaderRoleId = '1407120a-92aa-4202-b7e9-c0e197c71c8f'
 
 // Container para el paquete de deployment de la Function App
 var deploymentContainerName = 'app-package-${toLower(functionAppName)}'
@@ -109,6 +142,12 @@ resource reportsContainer 'Microsoft.Storage/storageAccounts/blobServices/contai
 resource deploymentContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = {
   parent: blobService
   name: deploymentContainerName
+}
+
+// Catálogo de productos que indexa Foundry IQ (JulieAgent/Program.cs lo sube)
+resource knowledgeContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = {
+  parent: blobService
+  name: knowledgeContainerName
 }
 
 // Flex Consumption no requiere file share, pero sí table y queue services
@@ -246,12 +285,17 @@ resource aiProject 'Microsoft.CognitiveServices/accounts/projects@2025-06-01' = 
 }
 
 // ============================================================================
-// 9. Model Deployment (GPT sobre el Foundry Resource)
+// 9. Model Deployments (GPT + embeddings sobre el Foundry Resource)
 // ============================================================================
+// Los deployments de una misma cuenta no pueden solaparse con otras operaciones
+// sobre ella (RequestConflict), así que se encadenan: project -> GPT -> embeddings.
 
 resource gptDeployment 'Microsoft.CognitiveServices/accounts/deployments@2025-06-01' = {
   parent: aiFoundry
   name: gptDeploymentName
+  dependsOn: [
+    aiProject
+  ]
   sku: {
     name: 'Standard'
     capacity: gptDeploymentCapacity
@@ -261,6 +305,113 @@ resource gptDeployment 'Microsoft.CognitiveServices/accounts/deployments@2025-06
       name: gptModelName
       format: 'OpenAI'
       version: gptModelVersion
+    }
+  }
+}
+
+// Embeddings que usa Foundry IQ para vectorizar el catálogo de productos
+resource embeddingDeployment 'Microsoft.CognitiveServices/accounts/deployments@2025-06-01' = {
+  parent: aiFoundry
+  name: embeddingDeploymentName
+  dependsOn: [
+    gptDeployment
+  ]
+  sku: {
+    name: 'Standard'
+    capacity: embeddingDeploymentCapacity
+  }
+  properties: {
+    model: {
+      name: embeddingModelName
+      format: 'OpenAI'
+      version: embeddingModelVersion
+    }
+  }
+}
+
+// ============================================================================
+// 10. Foundry IQ (Azure AI Search): conocimiento del catálogo de productos para MarketingAgent
+// ============================================================================
+// El servicio solo aloja el motor. La knowledge source y la knowledge base son
+// objetos del plano de datos que crea JulieAgent/Program.cs (igual que el Toolbox).
+// Se habilita la autenticación con Entra ID (aadOrApiKey) para no usar llaves.
+
+resource searchService 'Microsoft.Search/searchServices@2025-05-01' = {
+  name: searchServiceName
+  location: location
+  tags: tags
+  identity: {
+    type: 'SystemAssigned'
+  }
+  sku: {
+    name: searchSku
+  }
+  properties: {
+    replicaCount: 1
+    partitionCount: 1
+    hostingMode: 'Default'
+    publicNetworkAccess: 'enabled'
+    semanticSearch: 'free'
+    authOptions: {
+      aadOrApiKey: {
+        aadAuthFailureMode: 'http401WithBearerChallenge'
+      }
+    }
+  }
+}
+
+// La identidad del servicio ejecuta el indexer generado: lee el catálogo desde Blob...
+resource searchStorageReader 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(storageAccount.id, searchService.id, storageBlobDataReaderRoleId)
+  scope: storageAccount
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', storageBlobDataReaderRoleId)
+    principalId: searchService.identity.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+// ...y llama al deployment de embeddings para vectorizarlo.
+resource searchModelsUser 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(aiFoundry.id, searchService.id, cognitiveServicesUserRoleId)
+  scope: aiFoundry
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', cognitiveServicesUserRoleId)
+    principalId: searchService.identity.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+// La identidad del proyecto Foundry consulta la base de conocimiento en nombre de los agentes.
+// El acceso de lectura al servicio de búsqueda es el único permiso que necesita.
+resource projectSearchReader 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(searchService.id, aiProject.id, searchIndexDataReaderRoleId)
+  scope: searchService
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', searchIndexDataReaderRoleId)
+    principalId: aiProject.identity.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+// Conexión del proyecto (RemoteTool + identidad administrada) que permite a los agentes
+// llamar a la base de conocimiento por su endpoint MCP sin ninguna llave.
+resource knowledgeBaseConnection 'Microsoft.CognitiveServices/accounts/projects/connections@2025-10-01-preview' = {
+  parent: aiProject
+  name: knowledgeBaseConnectionName
+  dependsOn: [
+    projectSearchReader
+  ]
+  properties: {
+    // 'ProjectManagedIdentity' lo acepta el servicio pero falta en los tipos de Bicep publicados.
+    #disable-next-line BCP036
+    authType: 'ProjectManagedIdentity'
+    category: 'RemoteTool'
+    target: 'https://${searchService.name}.search.windows.net/knowledgebases/${knowledgeBaseName}/mcp?api-version=${searchApiVersion}'
+    isSharedToAll: true
+    audience: 'https://search.azure.com/'
+    metadata: {
+      ApiType: 'Azure'
     }
   }
 }
@@ -279,3 +430,10 @@ output aiProjectName string = aiProjectName
 output foundryProjectEndpoint string = aiProject.properties.endpoints['AI Foundry API']
 output subscriptionId string = subscription().subscriptionId
 output resourceGroupName string = resourceGroup().name
+output searchServiceName string = searchService.name
+output searchEndpoint string = 'https://${searchService.name}.search.windows.net'
+output searchSku string = searchSku
+output knowledgeContainerName string = knowledgeContainerName
+output knowledgeBaseName string = knowledgeBaseName
+output knowledgeBaseConnectionName string = knowledgeBaseConnection.name
+output embeddingDeploymentName string = embeddingDeployment.name

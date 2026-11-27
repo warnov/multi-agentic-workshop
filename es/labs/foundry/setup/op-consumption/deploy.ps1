@@ -22,7 +22,11 @@ param(
     [string]$FabricWarehouseSqlEndpoint = "",
 
     [Parameter(Mandatory = $false, HelpMessage = "Nombre de la base de datos del Warehouse de Fabric.")]
-    [string]$FabricWarehouseDatabase = ""
+    [string]$FabricWarehouseDatabase = "",
+
+    [Parameter(Mandatory = $false, HelpMessage = "Nivel de precio del servicio Foundry IQ (Azure AI Search): free, basic (default) o standard. 'free' está limitado a un servicio por suscripción.")]
+    [ValidateSet("free", "basic", "standard")]
+    [string]$SearchSku = "basic"
 )
 
 $ErrorActionPreference = "Stop"
@@ -109,7 +113,12 @@ Write-Host "  Location:       $Location" -ForegroundColor Yellow
 Write-Host "  Resource Group: $ResourceGroupName" -ForegroundColor Yellow
 Write-Host "  Fabric SQL:     $(if ([string]::IsNullOrWhiteSpace($FabricWarehouseSqlEndpoint)) { '<omitido>' } else { $FabricWarehouseSqlEndpoint })" -ForegroundColor Yellow
 Write-Host "  Fabric DB:      $(if ([string]::IsNullOrWhiteSpace($FabricWarehouseDatabase)) { '<omitido>' } else { $FabricWarehouseDatabase })" -ForegroundColor Yellow
+Write-Host "  Search SKU:     $SearchSku" -ForegroundColor Yellow
 Write-Host ""
+
+if ($SearchSku -eq 'free') {
+    Write-Warning "SearchSku 'free' permite UN solo servicio de Foundry IQ (Azure AI Search) por suscripción. Si ya tienes uno, el despliegue falla con ServiceQuotaExceeded: usa el valor por defecto 'basic'."
+}
 
 $hasFabricSql = -not [string]::IsNullOrWhiteSpace($FabricWarehouseSqlEndpoint)
 $hasFabricDb = -not [string]::IsNullOrWhiteSpace($FabricWarehouseDatabase)
@@ -226,7 +235,7 @@ $deploymentName = "main"
 az deployment group create `
     --resource-group $ResourceGroupName `
     --template-file $templateFile `
-    --parameters tenantName=$TenantName location=$Location fabricWarehouseSqlEndpoint=$FabricWarehouseSqlEndpoint fabricWarehouseDatabase=$FabricWarehouseDatabase fabricWarehouseConnectionString="$FabricWarehouseConnectionString" `
+    --parameters tenantName=$TenantName location=$Location searchSku=$SearchSku fabricWarehouseSqlEndpoint=$FabricWarehouseSqlEndpoint fabricWarehouseDatabase=$FabricWarehouseDatabase fabricWarehouseConnectionString="$FabricWarehouseConnectionString" `
     --name $deploymentName `
     --no-wait `
     --output none
@@ -420,6 +429,8 @@ Write-Host "  API OrdersReporter:          $apiUrl" -ForegroundColor White
 Write-Host "  Foundry Project Endpoint:    $($outputs.foundryProjectEndpoint.value)" -ForegroundColor White
 Write-Host "  Subscription ID:             $($outputs.subscriptionId.value)" -ForegroundColor White
 Write-Host "  Resource Group:              $($outputs.resourceGroupName.value)" -ForegroundColor White
+Write-Host "  Search Service (Foundry IQ): $($outputs.searchServiceName.value) [$($outputs.searchSku.value)]" -ForegroundColor White
+Write-Host "  Search Endpoint:             $($outputs.searchEndpoint.value)" -ForegroundColor White
 if ($hasCompleteFabricConfig) {
     Write-Host "  Fabric SQL Connection:       actualizada desde parámetros" -ForegroundColor White
 }

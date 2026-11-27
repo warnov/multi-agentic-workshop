@@ -9,7 +9,7 @@ This section of the workshop covers the **reasoning and execution layer** of Con
 | Agent | Role | Description |
 |-------|------|-------------|
 | **Anders** | Executor Agent | Receives requests for operational actions (such as generating reports or rendering orders) and executes them by interacting with external services like the `FxContosoRetail` Azure Function. Type: `kind: "prompt"` with an OpenAPI tool. |
-| **Julie** | Planner Workflow | Orchestrates personalized marketing campaigns. Receives a customer segment description and runs a 5-step flow: (1) extracts the customer filter, (2) calls **SqlAgent** to generate T-SQL, (3) executes the query against Fabric via **Function App OpenAPI**, (4) calls **MarketingAgent** (with Web Search) to generate per-customer messages, (5) organizes the result as a JSON email campaign. Type: `kind: "workflow"` with 3 tools (2 agents + 1 OpenAPI). |
+| **Julie** | Planner Workflow | Orchestrates personalized marketing campaigns. Receives a customer segment description and runs a 5-step flow: (1) extracts the customer filter, (2) calls **SqlAgent** to generate T-SQL, (3) executes the query against Fabric via **Function App OpenAPI**, (4) calls **MarketingAgent** (with Web Search and the Contoso product catalog in Foundry IQ) to generate per-customer messages that recommend real products, (5) organizes the result as a JSON email campaign. Type: `kind: "workflow"` with 3 tools (2 agents + 1 OpenAPI). |
 
 ### Overall architecture
 
@@ -25,7 +25,7 @@ The Foundry layer sits at the center of the three-layer architecture:
 └─────────────────────┘
 ```
 
-The Anders and Julie agents use GPT-5.1 models deployed in Azure AI Services to reason about business information. Anders directly consumes the `FxContosoRetail` API via an OpenAPI tool. Julie orchestrates a multi-agent workflow: it uses **SqlAgent** (generates T-SQL), a **Function App** (executes the SQL against Fabric via OpenAPI), and **MarketingAgent** (generates personalized messages with Web Search), coordinating everything autonomously as a `workflow`-type agent.
+The Anders and Julie agents use GPT-5.1 models deployed in Azure AI Services to reason about business information. Anders directly consumes the `FxContosoRetail` API via an OpenAPI tool. Julie orchestrates a multi-agent workflow: it uses **SqlAgent** (generates T-SQL), a **Function App** (executes the SQL against Fabric via OpenAPI), and **MarketingAgent** (generates personalized messages with Web Search and a product catalog served by Foundry IQ), coordinating everything autonomously as a `workflow`-type agent.
 
 ---
 
@@ -213,7 +213,9 @@ You will then see the deployment progress resource by resource:
   ✅ Code published successfully.
 ```
 
-The full process takes between **5 and 10 minutes**.
+The full process takes between **5 and 10 minutes**. Creating the search service (Foundry IQ, used by Lab 4) is the slowest part and can take a few minutes more.
+
+> 💰 **Search service tier.** The script creates a Foundry IQ (Azure AI Search) service for the product catalog of Lab 4. By default it uses the `basic` tier (about US$2.5 per day while it exists). To choose another one, pass `-SearchSku`: `./deployFromAzure.ps1 -SearchSku free`. The `free` tier costs nothing but allows only **one** per subscription: if you already have one, the deployment fails with `ServiceQuotaExceeded`. Delete the resource group when you finish the workshop.
 
 > 👁️ **Take note of the final output!** When finished, the script displays the names and URLs of all created resources. You will need these values to configure the agents in the following steps.
 
@@ -226,10 +228,12 @@ When finished, note these values from the script output:
 | Script output | Description | Where it's used |
 |---|---|---|
 | `Unique suffix` | 5 characters, e.g.: `ab3f2` | To identify your resources in Azure |
+| `Storage Account` | Storage account name | `appsettings.json` for Julie (product catalog) |
 | `Function App Base URL` | API base URL | `appsettings.json` for Anders and Julie |
 | `Foundry Project Endpoint` | Foundry project endpoint | `appsettings.json` for Anders and Julie |
 | `Subscription ID` | Subscription ID | `appsettings.json` for Julie (RBAC) |
 | `Resource Group` | Resource group name | `appsettings.json` for Julie (RBAC) |
+| `Search Endpoint` | Foundry IQ search service URL | `appsettings.json` for Julie (product catalog) |
 
 ---
 
@@ -271,6 +275,8 @@ Wait **1 minute** for the permission to propagate before running the agents.
 
 > **Note:** If you get a `RoleAssignmentExists` error, the role was already assigned automatically by the deployment script. You can continue.
 
+> **Foundry IQ (Lab 4).** The same script also assigns *Search Service Contributor*, *Search Index Data Contributor* and *Storage Blob Data Contributor* on `rg-contoso-retail`. The Julie deployer uses your identity to upload the product catalog and create the Foundry IQ knowledge base, and being Owner does not include these data roles.
+
 > **Hosted agents (Lab 4).** Julie is deployed as a hosted agent and runs under her own Microsoft Entra identity, which needs the **Foundry User** role on the project. The Julie deployer creates that assignment for you, so your own user must hold **Foundry Project Manager** at the project scope or **Owner** on `rg-contoso-retail`. If it cannot, the deployer prints the exact `az role assignment create` command for an administrator to run.
 
 ---
@@ -292,8 +298,10 @@ The result should include these resources:
 | Function App        | `func-contosoretail-{suffix}`   | Contoso Retail API (.NET 8, dotnet-isolated) |
 | AI Foundry Resource | `ais-contosoretail-{suffix}`    | AI Services + Foundry projects with GPT-5.1 |
 | AI Foundry Project  | `aip-contosoretail-{suffix}`    | Working project in Foundry |
+| Embeddings deployment | `embedding-deployment`        | `text-embedding-3-small`, used by Foundry IQ to vectorize the catalog (Lab 4) |
+| Search service (Foundry IQ) | `srch-contosoretail-{suffix}` | Serves the product catalog to `MarketingAgent` (Lab 4) |
 
-> **Note:** The Web Search Toolbox used by `MarketingAgent` doesn't appear here: it isn't an ARM resource, it's created automatically when `JulieAgent` runs (a data-plane call, same as agent creation).
+> **Note:** The Web Search Toolbox and the Foundry IQ knowledge base used by `MarketingAgent` don't appear here: they aren't ARM resources, they are created automatically when `JulieAgent` runs (a data-plane call, same as agent creation).
 
 > **Note:** The `{suffix}` is a unique 5-character identifier generated automatically from your subscription ID. This ensures that resource names don't collide between participants.
 
@@ -353,9 +361,9 @@ labs/foundry/
     │   │       ├── Program.cs
     │   │       └── appsettings.json
     │   ├── JulieAgent/                    ← Console App: deploys the agents + chat with Julie
-    │   │   ├── Program.cs                 ← Creates SqlAgent/MarketingAgent, deploys Julie, grants RBAC
+    │   │   ├── Program.cs                 ← Creates the Toolbox and the Foundry IQ knowledge base, creates SqlAgent/MarketingAgent, deploys Julie, grants RBAC
     │   │   ├── SqlAgent.cs                ← Sub-agent: generates T-SQL from natural language
-    │   │   ├── MarketingAgent.cs          ← Sub-agent: generates messages with Web Search (Toolbox)
+    │   │   ├── MarketingAgent.cs          ← Sub-agent: generates messages with Web Search (Toolbox) and the product catalog (Foundry IQ)
     │   │   ├── db-structure.txt           ← DB DDL injected into SqlAgent
     │   │   └── appsettings.json
     │   └── JulieHosted/                   ← Julie herself (kind: hosted, Microsoft Agent Framework)
@@ -379,7 +387,7 @@ labs/foundry/
 | Lab   | File                                                            | Description                                                  |
 | ----- | --------------------------------------------------------------- | ------------------------------------------------------------ |
 | Lab 3 | [Anders — Executor Agent](lab03-anders-executor-agent.en.md)   | Create the executor agent that generates reports and interacts with Contoso Retail services. |
-| Lab 4 | [Julie — Planner Agent](lab04-julie-planner-agent.en.md)       | Create the marketing campaign orchestrator agent using the workflow pattern with sub-agents (SqlAgent, MarketingAgent) and an OpenAPI tool. |
+| Lab 4 | [Julie — Planner Agent](lab04-julie-planner-agent.en.md)       | Create the marketing campaign orchestrator agent using the workflow pattern with sub-agents (SqlAgent, MarketingAgent), an OpenAPI tool, Web Search and a product catalog served by Foundry IQ. |
 
 ---
 
