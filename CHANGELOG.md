@@ -59,12 +59,18 @@ Contoso products, with prices, instead of ending every message with a generic
   forbids it, so the guarantee lives in code, where Julie already owns the output format.
 - **Deployments on the Foundry account are chained** (project → GPT → embeddings) to avoid
   `RequestConflict` between concurrent operations on the same account.
-- **`deploy.ps1` now runs on Linux/macOS** (GitHub Codespaces, Cloud Shell): the three
-  `Join-Path $env:TEMP ...` calls (suffix calculation and the Function zip) became
+- **`deploy.ps1` now runs on Linux/macOS** (GitHub Codespaces, Cloud Shell) as well as on
+  Windows. Two Windows-only constructs stopped it: the three `Join-Path $env:TEMP ...`
+  calls (suffix calculation and the Function zip) became
   `Join-Path ([System.IO.Path]::GetTempPath()) ...`, because `$env:TEMP` is only defined on
-  Windows and made the script stop right after creating the Resource Group with
-  `Cannot bind argument to parameter 'Path' because it is null`. `deployFromAzure.ps1`
-  already used `GetTempPath()`.
+  Windows and the script stopped right after creating the Resource Group with
+  `Cannot bind argument to parameter 'Path' because it is null`; and the zip of the
+  Function App is now built with `[System.IO.Compression.ZipFile]::CreateFromDirectory`
+  instead of `Compress-Archive -Path "$publishDir\*"`: the backslash is a literal
+  character on Linux, and even with a valid path the wildcard skips dot-folders such as
+  `.azurefunctions`, which Flex Consumption requires (`deployFromAzure.ps1` already worked
+  around this). Verified by running the four `deploy.ps1` files under PowerShell 7 on
+  Ubuntu with a stubbed `az`/`dotnet`, and the zip layout on Windows.
 
 ### Design decisions
 

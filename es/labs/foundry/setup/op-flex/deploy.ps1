@@ -411,7 +411,9 @@ if ($LASTEXITCODE -ne 0) {
 # Crear zip para deployment
 $zipPath = Join-Path ([System.IO.Path]::GetTempPath()) "fxcontosoretail-publish.zip"
 if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
-Compress-Archive -Path "$publishDir\*" -DestinationPath $zipPath -Force
+# ZipFile (no Compress-Archive con comodín) porque en Linux el comodín omite carpetas que empiezan por punto, como .azurefunctions
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[System.IO.Compression.ZipFile]::CreateFromDirectory($publishDir, $zipPath, [System.IO.Compression.CompressionLevel]::Optimal, $false)
 
 # Esperar a que el SCM endpoint esté resolvible por DNS (Flex Consumption tarda)
 $scmHost = "$functionAppName.scm.azurewebsites.net"
