@@ -37,7 +37,7 @@ Before starting the labs, each participant must deploy the Azure infrastructure 
 
 - **Azure CLI** installed and up to date ([install](https://aka.ms/installazurecli))
 
-- **.NET 8 SDK** installed ([download](https://dotnet.microsoft.com/download/dotnet/8.0))
+- **.NET 10 SDK (LTS)** installed ([download](https://dotnet.microsoft.com/download/dotnet/10.0)). Run `dotnet --version` from `en/labs/foundry` and confirm it returns `10.0.xxx`. For local Functions testing, install the current [Functions Core Tools v4](https://learn.microsoft.com/azure/azure-functions/functions-run-local#install-the-azure-functions-core-tools).
 
 - **PowerShell 7+** (required on all operating systems, including Windows)
   - Windows: `winget install Microsoft.PowerShell` or [download MSI](https://aka.ms/powershell-release?tag=stable)
@@ -91,9 +91,11 @@ These scripts can be run from your local machine. However, to perform actions, y
 Once you have confirmed the login with the user corresponding to your Azure subscription, run:
 
 ``` powershell
-cd labs\foundry\setup\op-flex
+cd en/labs/foundry/setup/op-flex
 .\deploy.ps1
 ```
+
+> **Updating an existing workshop deployment?** Run the same setup script again with the original tenant name, resource group and deployment options. It updates the Function App stack and publishes the .NET 10 ZIP in one run. Publishing only the ZIP to an app still configured for .NET 8 is not enough.
 
 After this, the script will interactively prompt you for your deployment parameters. Press **Enter** to accept the default value for location and resource group. Here is an example of a full run:
 
@@ -148,7 +150,7 @@ The output should contain the following resources (names may vary):
 | ------------------- | ----------------------------- | ------------------------------------------------------------ |
 | Storage Account     | `stcontosoretail{suffix}`     | Storage for the Function App                                 |
 | App Service Plan    | `asp-contosoretail-{suffix}`  | Hosting plan: Flex for Azure Functions                       |
-| Function App        | `func-contosoretail-{suffix}` | Contoso Retail API (.NET 8, dotnet-isolated)                 |
+| Function App        | `func-contosoretail-{suffix}` | Contoso Retail API (.NET 10, dotnet-isolated)                |
 | AI Foundry Resource | `ais-contosoretail-{suffix}`  | Unified AI Foundry resource (AI Services + project management) with GPT-5.1 model deployed |
 | AI Foundry Project  | `aip-contosoretail-{suffix}`  | Working project inside the Foundry Resource                  |
 | Embeddings deployment | `embedding-deployment`      | `text-embedding-3-small`, used by Foundry IQ to vectorize the product catalog (Lab 4) |

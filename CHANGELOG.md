@@ -9,6 +9,37 @@ This file is intentionally **English-only and not duplicated** under `en/`, `es/
 `pt/`: unlike the lab documents, it targets maintainers/architects rather than
 workshop attendees.
 
+## [Unreleased] — .NET 10 LTS
+
+- Retargeted `FxContosoRetail` in EN, ES and PT, and `JulieBackup` in PT, to
+  `net10.0`. `JulieBackup` explicitly opts into the preview APIs it already
+  consumes. Anders and the active Julie projects already targeted .NET 10.
+- Migrated `FxContosoRetail` (EN, ES, PT) from the `Microsoft.Azure.Functions.Worker.Sdk`
+  package to the `Azure.Functions.Sdk` 1.1.0 project SDK, following Microsoft's
+  migration guide: the project now uses `Sdk="Azure.Functions.Sdk/1.1.0"` and drops
+  the package reference, `OutputType` and `AzureFunctionsVersion`. The SDK always uses
+  worker indexing, so the publish output no longer contains `functions.metadata`; the
+  host asks the worker for the functions at startup. The Functions project must be
+  restored on its own (restoring only the solution skips the SDK's extension step and
+  raises warning AZFW0108), so the Codespaces guide now restores it explicitly.
+- Set the Azure Functions v4 isolated runtime to .NET 10 in all Flex templates
+  and in the Spanish classic Windows Consumption template; regenerated the
+  corresponding ARM JSON. Deployment scripts check for the .NET 10 SDK before
+  provisioning and use it to publish the Functions package.
+- Updated the shared Codespaces image and the localized installation and lab
+  guides. Anne/A2A still uses Python 3.12; its Windows setup documents `tzdata`.
+
+Verified locally: all three Release solutions built with an isolated .NET 10
+SDK and runtime. All three Functions packages contained the host files, the
+extension payload (`extensions.json`) and `.azurefunctions`. Under Functions Core Tools
+4.6.0 on Windows, the output built with the old SDK and the one built with
+`Azure.Functions.Sdk` served the same seven functions with the same responses
+(greeting, OpenAPI, Swagger UI and request validation); on Linux the new SDK was
+verified to publish the same layout in all three languages. All four Bicep
+templates compiled, and all 13 A2A tests passed with Python 3.12 and `tzdata`.
+An actual Codespace rebuild and end-to-end deployment in Azure have not been
+verified.
+
 ## [Foundry IQ] — 2026-11-26: product catalog knowledge base for `MarketingAgent`
 
 Adds **Foundry IQ** (the new name of Azure AI Search) to Lab 4 as an integral part

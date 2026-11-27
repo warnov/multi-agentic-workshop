@@ -992,6 +992,8 @@ Aguarde cerca de um minuto para as funções se propagarem. Se você pular isto,
 
 ### Passo 4: Implantar e executar a Julie
 
+O deployer local requer o [SDK do .NET 10](setup.md#pré-requisitos). O Foundry também compila e executa o agente hospedado no .NET 10 (`dotnet_10`).
+
 No terminal, a partir da raiz do repositório:
 
 ```bash

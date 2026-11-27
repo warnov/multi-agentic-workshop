@@ -165,17 +165,17 @@ Each participant must have the following tools installed on their machine **befo
 
 | Tool | Description | Download |
 |------|-------------|----------|
-| **.NET 8 SDK** | Compile and run Azure Functions and Foundry agents | [Download](https://dotnet.microsoft.com/download/dotnet/8.0) |
+| **.NET 10 SDK (LTS)** | Compile and run Azure Functions and Foundry agents | [Download](https://dotnet.microsoft.com/download/dotnet/10.0) |
 | **Azure CLI** | Authenticate to Azure, deploy resources, and assign RBAC roles | [Install](https://learn.microsoft.com/cli/azure/install-azure-cli) |
-| **Azure Functions Core Tools v4** | Publish Azure Functions to Azure | [Install](https://learn.microsoft.com/azure/azure-functions/functions-run-local#install-the-azure-functions-core-tools) |
+| **Azure Functions Core Tools v4 (current release)** | Run Functions locally or publish directly; not needed by the Azure CLI deployment scripts | [Install](https://learn.microsoft.com/azure/azure-functions/functions-run-local#install-the-azure-functions-core-tools) |
 | **PowerShell 7+** | Run infrastructure deployment scripts. **Required on all OSes** (including Windows). Do not use PowerShell 5.1. | [Install](https://learn.microsoft.com/powershell/scripting/install/installing-powershell) · Windows: `winget install Microsoft.PowerShell` |
 | **Git** | Clone the workshop repository | [Download](https://git-scm.com/downloads) |
 | **VS Code** (recommended) | Code editor with extensions for Azure and .NET | [Download](https://code.visualstudio.com/) |
 
 > [!TIP]
-> On **macOS**, you can install all tools with Homebrew:
+> On **macOS**, use the [.NET 10 installer](https://dotnet.microsoft.com/download/dotnet/10.0) for your Mac architecture. Install the other tools with Homebrew:
 > ```bash
-> brew install dotnet-sdk azure-cli azure-functions-core-tools@4 powershell git
+> brew install azure-cli azure-functions-core-tools@4 powershell git
 > brew install --cask visual-studio-code
 > ```
 
@@ -188,27 +188,32 @@ Each participant must have the following tools installed on their machine **befo
 > sudo dpkg -i packages-microsoft-prod.deb && rm packages-microsoft-prod.deb
 > sudo apt-get update && sudo apt-get install -y powershell
 > # Other tools
-> sudo apt-get install -y dotnet-sdk-8.0 azure-cli git
+> sudo apt-get install -y azure-cli git
 > ```
 > See full instructions at: [Install PowerShell on Linux](https://learn.microsoft.com/powershell/scripting/install/installing-powershell-on-linux)
+> Install `dotnet-sdk-10.0` from the package source recommended for your distribution in the [.NET Linux installation guide](https://learn.microsoft.com/dotnet/core/install/linux).
 
 > [!TIP]
 > On **Windows**, you can install all tools with winget:
 > ```powershell
-> winget install Microsoft.DotNet.SDK.8 Microsoft.AzureCLI Microsoft.Azure.FunctionsCoreTools Microsoft.PowerShell Git.Git Microsoft.VisualStudioCode
+> winget install Microsoft.DotNet.SDK.10 Microsoft.AzureCLI Microsoft.Azure.FunctionsCoreTools Microsoft.PowerShell Git.Git Microsoft.VisualStudioCode
 > ```
 
 ### Verify the installation
 
-After installing, verify that everything is available by running these commands in a terminal:
+After installing, run these commands from the repository root. The `global.json` under Foundry selects the .NET 10 SDK even if you have a newer major version installed.
 
 ```powershell
-dotnet --version        # Should show 8.x.x
+cd en/labs/foundry
+dotnet --list-sdks
+dotnet --version        # Should show 10.0.xxx
 az --version            # Should show azure-cli 2.x.x
 func --version          # Should show 4.x.x
 pwsh --version          # Should show PowerShell 7.x.x (REQUIRED on all OSes)
 git --version           # Should show git version 2.x.x
 ```
+
+[Lab 10 (Anne/A2A)](./labs/a2a/lab10-anne-a2a-agent.en.md) uses Python 3.12 and does not require the .NET SDK.
 
 ### Configure ExecutionPolicy (Windows only)
 

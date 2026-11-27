@@ -53,6 +53,9 @@ if ($PSVersionTable.PSVersion.Major -lt 7) {
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $OutputEncoding = [System.Text.Encoding]::UTF8
 
+. (Join-Path $PSScriptRoot "../dotnet-sdk.ps1")
+Assert-FoundryDotNetSdk
+
 # --- Verificar ExecutionPolicy ---
 $execPolicy = Get-ExecutionPolicy -Scope CurrentUser
 if ($execPolicy -eq 'Restricted' -or $execPolicy -eq 'Undefined') {
@@ -398,7 +401,7 @@ $projectDir = Join-Path $projectDir "FxContosoRetail"
 $publishDir = Join-Path (Join-Path $projectDir "bin") "publish"
 
 Write-Host "  Compilando proyecto..." -ForegroundColor Gray
-$publishOutput = dotnet publish $projectDir --configuration Release --output $publishDir 2>&1
+$publishOutput = Invoke-FoundryDotNet publish $projectDir --configuration Release --output $publishDir 2>&1
 if ($LASTEXITCODE -ne 0) {
     Write-Host "" 
     Write-Host "===== Detalle de error de compilación =====" -ForegroundColor Red

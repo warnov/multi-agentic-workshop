@@ -988,6 +988,8 @@ Wait about a minute for the roles to propagate. If you skip this, the program st
 
 ### Step 4: Deploy and run Julie
 
+The local deployer requires the [.NET 10 SDK](setup.md#prerequisites). Foundry also builds and runs the hosted agent on .NET 10 (`dotnet_10`).
+
 From the terminal, at the root of the repository:
 
 ```bash

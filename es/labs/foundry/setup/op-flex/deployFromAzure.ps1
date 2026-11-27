@@ -40,6 +40,9 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+. (Join-Path $PSScriptRoot "../dotnet-sdk.ps1")
+Assert-FoundryDotNetSdk
+
 Write-Host "Presiona Enter para default." -ForegroundColor DarkGray
 
 if (-not $PSBoundParameters.ContainsKey('Location')) {
@@ -256,7 +259,7 @@ $projectDir = Join-Path $scriptDir "../../code/api/FxContosoRetail"
 $projectDir = (Resolve-Path $projectDir).Path
 $publishDir = Join-Path $projectDir "bin/publish"
 
-$publishOutput = dotnet publish $projectDir --configuration Release --output $publishDir 2>&1
+$publishOutput = Invoke-FoundryDotNet publish $projectDir --configuration Release --output $publishDir 2>&1
 if ($LASTEXITCODE -ne 0) {
     Write-Host ""
     Write-Host "===== Detalle de error de compilación =====" -ForegroundColor Red

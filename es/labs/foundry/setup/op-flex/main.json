@@ -5,7 +5,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.42.1.51946",
-      "templateHash": "11668198319967920448"
+      "templateHash": "160862175541115395"
     }
   },
   "parameters": {
@@ -247,7 +247,7 @@
           },
           "runtime": {
             "name": "dotnet-isolated",
-            "version": "8.0"
+            "version": "10.0"
           }
         },
         "siteConfig": {

@@ -43,7 +43,7 @@ O GitHub Codespaces fornece um ambiente de desenvolvimento completo na nuvem, pr
 
 | Ferramenta | Pré-instalada |
 |---|---|
-| .NET 8 SDK | ✅ |
+| SDK do .NET 10 (LTS) | ✅ |
 | Azure CLI (versão mais recente) | ✅ |
 | PowerShell 7+ | ✅ |
 | C# Dev Kit (extensão VS Code) | ✅ |
@@ -78,12 +78,15 @@ O GitHub Codespaces fornece um ambiente de desenvolvimento completo na nuvem, pr
 
 ### Passo 3: Verificar se o ambiente está pronto
 
+> **Reutilizando um Codespace?** Execute **Codespaces: Rebuild Container** na paleta de comandos para carregar a imagem do .NET 10. No Azure Cloud Shell, verifique primeiro o SDK instalado a partir da pasta do Foundry; se o .NET 10 não estiver disponível, use o Codespaces ou o ambiente local.
+
 Abra o terminal integrado com <kbd>Ctrl</kbd>+<kbd>`</kbd> (ou **Terminal → New Terminal**) e execute os três comandos abaixo para confirmar que tudo está instalado:
 
 ```bash
+cd pt/labs/foundry
 dotnet --version
 ```
-Você deve ver algo como `8.0.xxx`.
+Você deve ver algo como `10.0.xxx`.
 
 ```bash
 az version
@@ -98,8 +101,12 @@ Você deve ver `PowerShell 7.x.x`.
 Se os três responderem corretamente, restaure as dependências .NET do workshop:
 
 ```bash
-dotnet restore pt/labs/foundry/code/workshop-multi-agentic.sln
+dotnet restore code/workshop-multi-agentic.sln
+dotnet restore code/api/FxContosoRetail/FxContosoRetail.csproj
+cd ../../..
 ```
+
+O segundo comando restaura a Function App separadamente: o `Azure.Functions.Sdk` prepara as extensões do Functions somente quando esse projeto é restaurado diretamente, não por meio da solução.
 
 O ambiente está pronto para os próximos passos.
 
@@ -301,7 +308,7 @@ O resultado deve incluir estes recursos:
 | ------------------- | ------------------------------- | --------- |
 | Storage Account     | `stcontosoretail{suffix}`       | Armazenamento para a Function App |
 | App Service Plan    | `asp-contosoretail-{suffix}`    | Plano de hospedagem Flex Consumption |
-| Function App        | `func-contosoretail-{suffix}`   | API da Contoso Retail (.NET 8, dotnet-isolated) |
+| Function App        | `func-contosoretail-{suffix}`   | API da Contoso Retail (.NET 10, dotnet-isolated) |
 | AI Foundry Resource | `ais-contosoretail-{suffix}`    | AI Services + projetos Foundry com GPT-5.1 |
 | AI Foundry Project  | `aip-contosoretail-{suffix}`    | Projeto de trabalho no Foundry |
 | Deployment de embeddings | `embedding-deployment`     | `text-embedding-3-small`, usado pelo Foundry IQ para vetorizar o catálogo (Lab 4) |
@@ -353,7 +360,7 @@ labs/foundry/
 │   │   ├── storage-rbac.bicep
 │   │   ├── deploy.ps1                     ← Script para máquina local (Windows/macOS/Linux)
 │   │   └── deployFromAzure.ps1            ← Script para Codespaces / Azure Cloud Shell
-│   └── op-consumption/                    ← Opção clássica (Consumption Y1 / Windows)
+│   └── op-consumption/                    ← Opção clássica (Consumption Y1 / Windows; disponível em es/)
 │       ├── main.bicep
 │       ├── storage-rbac.bicep
 │       └── deploy.ps1

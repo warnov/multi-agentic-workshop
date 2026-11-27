@@ -156,17 +156,17 @@ Cada participante debe tener las siguientes herramientas instaladas en su máqui
 
 | Herramienta | Descripción | Descarga |
 |-------------|-------------|----------|
-| **.NET 8 SDK** | Compilar y ejecutar las Azure Functions y los agentes de Foundry | [Descargar](https://dotnet.microsoft.com/download/dotnet/8.0) |
+| **SDK de .NET 10 (LTS)** | Compilar y ejecutar las Azure Functions y los agentes de Foundry | [Descargar](https://dotnet.microsoft.com/download/dotnet/10.0) |
 | **Azure CLI** | Autenticarse en Azure, desplegar recursos y asignar roles RBAC | [Instalar](https://learn.microsoft.com/cli/azure/install-azure-cli) |
-| **Azure Functions Core Tools v4** | Publicar Azure Functions a Azure | [Instalar](https://learn.microsoft.com/azure/azure-functions/functions-run-local#install-the-azure-functions-core-tools) |
+| **Azure Functions Core Tools v4 (versión actual)** | Ejecutar Functions localmente o publicar directamente; los scripts de despliegue usan Azure CLI y no lo necesitan | [Instalar](https://learn.microsoft.com/azure/azure-functions/functions-run-local#install-the-azure-functions-core-tools) |
 | **PowerShell 7+** | Ejecutar scripts de despliegue de infraestructura. **Requerido en todos los OS** (incluido Windows). No usar PowerShell 5.1. | [Instalar](https://learn.microsoft.com/powershell/scripting/install/installing-powershell) · Windows: `winget install Microsoft.PowerShell` |
 | **Git** | Clonar el repositorio del taller | [Descargar](https://git-scm.com/downloads) |
 | **VS Code** (recomendado) | Editor de código con extensiones para Azure y .NET | [Descargar](https://code.visualstudio.com/) |
 
 > [!TIP]
-> En **macOS**, puedes instalar todas las herramientas con Homebrew:
+> En **macOS**, usa el [instalador de .NET 10](https://dotnet.microsoft.com/download/dotnet/10.0) para la arquitectura de tu Mac. Instala las demás herramientas con Homebrew:
 > ```bash
-> brew install dotnet-sdk azure-cli azure-functions-core-tools@4 powershell git
+> brew install azure-cli azure-functions-core-tools@4 powershell git
 > brew install --cask visual-studio-code
 > ```
 
@@ -179,22 +179,25 @@ Cada participante debe tener las siguientes herramientas instaladas en su máqui
 > sudo dpkg -i packages-microsoft-prod.deb && rm packages-microsoft-prod.deb
 > sudo apt-get update && sudo apt-get install -y powershell
 > # Otras herramientas
-> sudo apt-get install -y dotnet-sdk-8.0 azure-cli git
+> sudo apt-get install -y azure-cli git
 > ```
 > Ver instrucciones completas en: [Instalar PowerShell en Linux](https://learn.microsoft.com/powershell/scripting/install/installing-powershell-on-linux)
+> Instala `dotnet-sdk-10.0` desde el origen de paquetes recomendado para tu distribución en la [guía de instalación de .NET en Linux](https://learn.microsoft.com/dotnet/core/install/linux).
 
 > [!TIP]
 > En **Windows**, puedes instalar todas las herramientas con winget:
 > ```powershell
-> winget install Microsoft.DotNet.SDK.8 Microsoft.AzureCLI Microsoft.Azure.FunctionsCoreTools Microsoft.PowerShell Git.Git Microsoft.VisualStudioCode
+> winget install Microsoft.DotNet.SDK.10 Microsoft.AzureCLI Microsoft.Azure.FunctionsCoreTools Microsoft.PowerShell Git.Git Microsoft.VisualStudioCode
 > ```
 
 ### Verificar la instalación
 
-Después de instalar, verifica que todo esté disponible ejecutando estos comandos en una terminal:
+Después de instalar, ejecuta estos comandos desde la raíz del repositorio. El `global.json` de Foundry selecciona el SDK de .NET 10 aunque tengas instalada una versión principal más reciente.
 
 ```powershell
-dotnet --version        # Debe mostrar 8.x.x
+cd es/labs/foundry
+dotnet --list-sdks
+dotnet --version        # Debe mostrar 10.0.xxx
 az --version            # Debe mostrar azure-cli 2.x.x
 func --version          # Debe mostrar 4.x.x
 pwsh --version          # Debe mostrar PowerShell 7.x.x (REQUERIDO en todos los OS)

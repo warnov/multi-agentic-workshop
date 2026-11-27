@@ -65,6 +65,9 @@ cp .env.sample .env      # fill in AZURE_OPENAI_ENDPOINT and the deployment name
 python main.py           # serves http://localhost:8000
 ```
 
+On Windows, install `tzdata` in the active Python 3.12 virtual environment
+with `python -m pip install tzdata` before starting the service or running tests.
+
 Authentication to Azure OpenAI uses `AZURE_OPENAI_API_KEY` when set, otherwise Entra ID
 (`az login` locally, managed identity in Azure).
 

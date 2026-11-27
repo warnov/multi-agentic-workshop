@@ -46,7 +46,7 @@ The project offers **two deployment options** located in sibling folders under `
 
 | | Flex Consumption Option ⭐ | Classic Consumption Option |
 |---|---|---|
-| **Folder** | `setup/op-flex` | `setup/op-consumption` |
+| **Folder** | `en/labs/foundry/setup/op-flex` | [`es/labs/foundry/setup/op-consumption`](../../../es/labs/foundry/setup/op-consumption) |
 | **Plan SKU** | FC1 / FlexConsumption | Y1 / Dynamic (Consumption) |
 | **OS** | Linux | Windows |
 | **Storage authentication** | Managed Identity (no secrets) | Connection string (SharedKey) |
@@ -58,7 +58,7 @@ The project offers **two deployment options** located in sibling folders under `
 ### Prerequisites
 
 - **Azure CLI** installed and up to date ([install](https://aka.ms/installazurecli))
-- **.NET 8 SDK** installed ([download](https://dotnet.microsoft.com/download/dotnet/8.0))
+- **.NET 10 SDK (LTS)** installed ([download](https://dotnet.microsoft.com/download/dotnet/10.0)). Run `dotnet --version` from `en/labs/foundry` to confirm that the selected SDK is `10.0.xxx`.
 - **PowerShell** 7+ (all platforms). Do not use PowerShell 5.1.
 - An active **Azure subscription** where you hold **Owner**, or **Contributor** together with **User Access Administrator**. The deployment creates role assignments for the Function App managed identity, and Contributor on its own cannot create them.
 - The assigned **temporary tenant name**
@@ -129,7 +129,7 @@ Both options provision the following resources within the Resource Group `rg-con
 |---------|--------|-------------|
 | Storage Account | `stcontosoretail{suffix}` | Storage for the Function App |
 | App Service Plan | `asp-contosoretail-{suffix}` | Hosting plan (FC1 in Flex, Y1 in Consumption) |
-| Function App | `func-contosoretail-{suffix}` | Contoso Retail API (.NET 8, dotnet-isolated) |
+| Function App | `func-contosoretail-{suffix}` | Contoso Retail API (.NET 10, dotnet-isolated) |
 | AI Foundry Resource | `ais-contosoretail-{suffix}` | Unified AI Foundry resource (AI Services + project management) with GPT-5.1 model deployed |
 | AI Foundry Project | `aip-contosoretail-{suffix}` | Working project within the Foundry Resource |
 | Embeddings deployment | `embedding-deployment` | `text-embedding-3-small` model that Foundry IQ uses to vectorize the product catalog (Lab 4) |
@@ -209,7 +209,7 @@ Modern Linux-based model with Managed Identity authentication. The Storage Accou
 2. **Navigate to the Flex Consumption folder:**
 
    ```powershell
-   cd labs\foundry\setup\op-flex
+   cd en/labs/foundry/setup/op-flex
    ```
 
 3. **Run the deployment script** with your tenant name (and optionally the Fabric parameters):
@@ -231,14 +231,14 @@ Modern Linux-based model with Managed Identity authentication. The Storage Accou
 
 ### Option 2: Classic Consumption (`op-consumption`)
 
-Classic Windows-based model with connection string authentication. Requires a pre-created Azure Files share (included in the Bicep) to avoid race conditions. App settings include `WEBSITE_CONTENTAZUREFILECONNECTIONSTRING` and `WEBSITE_CONTENTSHARE`.
+This alternative is available in the Spanish workshop folder only. It uses .NET 10 isolated on Windows Y1; Linux Consumption does not support .NET 10. The plan uses connection string authentication and requires a pre-created Azure Files share (included in the Bicep).
 
 1. **Open a PowerShell terminal** at the root of the repository.
 
 2. **Navigate to the Consumption folder:**
 
    ```powershell
-   cd labs\foundry\setup\op-consumption
+   cd es/labs/foundry/setup/op-consumption
    ```
 
 3. **Run the deployment script** with your tenant name (and optionally the Fabric parameters):

@@ -60,9 +60,9 @@ Para que Anders possa interagir com a API da Contoso Retail, definiremos uma **O
 
 | Ferramenta | Descrição | Download |
 |------------|-----------|----------|
-| **.NET 8 SDK** | Compilar e executar a Function App e o agente Anders | [Baixar](https://dotnet.microsoft.com/download/dotnet/8.0) |
+| **SDK do .NET 10 (LTS)** | Compilar e executar a Function App e o agente Anders | [Baixar](https://dotnet.microsoft.com/download/dotnet/10.0) |
 | **Azure CLI** | Autenticar no Azure, implantar recursos e atribuir roles RBAC | [Instalar](https://learn.microsoft.com/cli/azure/install-azure-cli) |
-| **Azure Functions Core Tools** | Publicar a Function App no Azure (opção recomendada) | [Instalar](https://learn.microsoft.com/azure/azure-functions/functions-run-local#install-the-azure-functions-core-tools) |
+| **Azure Functions Core Tools v4 (versão atual)** | Testar localmente ou publicar a Function App diretamente | [Instalar](https://learn.microsoft.com/azure/azure-functions/functions-run-local#install-the-azure-functions-core-tools) |
 | **PowerShell 7+** | Executar scripts de implantação. **Requerido em todos os SOs** (incluindo Windows). Não use PowerShell 5.1. | [Instalar](https://learn.microsoft.com/powershell/scripting/install/installing-powershell) · Windows: `winget install Microsoft.PowerShell` |
 | **Git** | Clonar o repositório do workshop | [Baixar](https://git-scm.com/downloads) |
 
@@ -73,9 +73,9 @@ Para que Anders possa interagir com a API da Contoso Retail, definiremos uma **O
 > ```
 
 > [!TIP]
-> No **macOS**, você pode instalar as ferramentas com Homebrew:
+> No **macOS**, use o [instalador do .NET 10](https://dotnet.microsoft.com/download/dotnet/10.0) e instale as demais ferramentas com Homebrew:
 > ```bash
-> brew install dotnet-sdk azure-cli azure-functions-core-tools@4 powershell git
+> brew install azure-cli azure-functions-core-tools@4 powershell git
 > ```
 
 > [!TIP]
@@ -234,8 +234,8 @@ cd /workspaces/multi-agentic-workshop/pt/labs/foundry/setup/op-flex
 ```
 
 ```powershell
-# Consumption (Y1)
-cd /workspaces/multi-agentic-workshop/pt/labs/foundry/setup/op-consumption
+# Consumption clássico (Windows Y1; apenas na pasta em espanhol)
+cd /workspaces/multi-agentic-workshop/es/labs/foundry/setup/op-consumption
 .\deploy.ps1 `
     -TenantName "<seu-tenant>" `
     -ResourceGroupName "rg-contoso-retail" `
@@ -254,7 +254,7 @@ cd /workspaces/multi-agentic-workshop/pt/labs/foundry/setup/op-consumption
 >     -FabricWarehouseDatabase "<database-warehouse>"
 > ```
 
-> Se você apenas alterou o código da Function App e não precisa tocar na infraestrutura, use a Opção A ou Opção B abaixo.
+> Se a Function App ainda usa um runtime anterior, execute a reimplantação completa acima. Use a Opção A ou B apenas quando o aplicativo já estiver no .NET 10 isolado e nenhuma alteração de infraestrutura for necessária.
 
 ### Opção A: Usando Azure Functions Core Tools (recomendada)
 

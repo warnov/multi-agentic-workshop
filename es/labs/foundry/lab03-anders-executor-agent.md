@@ -52,6 +52,8 @@ En la versión actual del taller, la Function App `FxContosoRetail` **ya incluye
 
 ### Checklist rápido de validación
 
+Para compilar la Function App y ejecutar Anders, usa el [SDK de .NET 10 LTS](setup.md#prerrequisitos). Comprueba `dotnet --version` desde `es/labs/foundry`.
+
 ### Paso 1: Verificar paquetes NuGet
 
 Abre [`es/labs/foundry/code/api/FxContosoRetail/FxContosoRetail.csproj`](../code/api/FxContosoRetail/FxContosoRetail.csproj) y confirma que existen estas referencias:
