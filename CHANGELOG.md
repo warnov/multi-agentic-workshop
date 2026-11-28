@@ -48,8 +48,10 @@ templates compiled, and all 13 A2A tests passed with Python 3.12 and `tzdata`.
 Afterwards, in a GitHub Codespace created from the branch (Linux, .NET 10), the
 `deploy.ps1` deployment completed and Lab 4 ran end to end: the knowledge base indexed
 the catalog in 10 chunks, Julie was deployed as a hosted agent, and the campaign
-recommended real catalog products with their prices. Not verified yet: the Function App
-endpoints called directly (the run used demo data because Fabric SQL was not configured).
+recommended real catalog products with their prices. The deployed Function App
+(.NET 10 on Flex Consumption, built with `Azure.Functions.Sdk`) answers over HTTP
+(`HelloWorld` returns `Hello World!`). Not verified yet: `SqlExecutor` against a real
+Fabric SQL endpoint (the run used demo data because Fabric SQL was not configured).
 
 ## [Foundry IQ] — 2026-11-26: product catalog knowledge base for `MarketingAgent`
 
