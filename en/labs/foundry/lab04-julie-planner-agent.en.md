@@ -788,7 +788,7 @@ flowchart LR
     M[MarketingAgent<br/>prompt agent] -->|McpTool + ProjectConnectionId| C[Project connection<br/>foundryiq-kb-connection]
     C -->|project managed identity<br/>Search Index Data Reader| K[Knowledge base<br/>contoso-catalog-kb]
     K --> S[Knowledge source<br/>contoso-catalog-ks]
-    S --> I[(Index<br/>11 chunks)]
+    S --> I[(Index<br/>10 chunks)]
     B[(Blob: knowledge/<br/>product-catalog.md)] -.->|indexer, search service identity| I
 ```
 
@@ -992,11 +992,11 @@ Expected output:
 [Foundry] Looking for toolbox 'marketing-websearch-toolbox'...
 [Foundry] Toolbox 'marketing-websearch-toolbox' not found. Creating it.
 [Foundry] Toolbox 'marketing-websearch-toolbox' created.
-[Foundry IQ] Uploading 'product-catalog.md' (21610 bytes) to stcontosoretail<suffix>/knowledge...
+[Foundry IQ] Uploading 'product-catalog.md' (17972 bytes) to stcontosoretail<suffix>/knowledge...
 [Foundry IQ] Creating/updating knowledge source 'contoso-catalog-ks'...
 [Foundry IQ] Indexing the catalog (chunking + embeddings)...
 [Foundry IQ] Indexer inProgress... (1/60)
-[Foundry IQ] Catalog indexed: 11 chunks.
+[Foundry IQ] Catalog indexed: 10 chunks.
 [Foundry IQ] Creating/updating knowledge base 'contoso-catalog-kb'...
 [Foundry IQ] Knowledge base 'contoso-catalog-kb' is ready.
 [Foundry] Searching for agent 'SqlAgent'...
@@ -1022,7 +1022,7 @@ Expected output:
 
 > ⏱️ The first deployment takes a few minutes because Foundry compiles the project remotely. Subsequent runs with unchanged source are much faster.
 
-> 💡 The Foundry IQ lines are repeated on every run, and that is intentional: if you edit `product-catalog.md`, the next run uploads it and re-indexes it, so the agent sees the change without any other step.
+> 💡 The Foundry IQ lines are repeated on every run, and that is intentional: if you edit `product-catalog.md`, the next run uploads it and re-indexes it, so the agent sees the change without any other step. The file size and the number of chunks can differ slightly depending on the file's line endings (a Windows checkout uses CRLF).
 
 ### Step 5: Verify the role assignment
 
@@ -1045,7 +1045,7 @@ Before testing the whole flow, look at what Foundry IQ built from the catalog. T
 | **Agentic retrieval** → **Knowledge sources** | `contoso-catalog-ks`, of kind *Azure Blob* |
 | **Agentic retrieval** → **Knowledge bases** | `contoso-catalog-kb`, with the source above and *minimal* retrieval reasoning effort |
 | **Search management** → **Indexers** | `contoso-catalog-ks-indexer`, last run *Success* |
-| **Search management** → **Indexes** | `contoso-catalog-ks-index`, with the catalog split into **11 chunks** |
+| **Search management** → **Indexes** | `contoso-catalog-ks-index`, with the catalog split into about **10 chunks** |
 
 Notice that you did not create the index, the indexer or the skillset: the knowledge source generated all of them (open **Data sources** and **Skillsets** too). That is the value of the higher-level API.
 
@@ -1138,7 +1138,7 @@ The lab is considered complete when:
 - [ ] `Julie` is listed as a **hosted** agent with an `active` version.
 - [ ] Julie's identity holds the `Foundry User` role on the project.
 - [ ] The agent logs show the DOT graph printed at startup, with the two nodes.
-- [ ] The deployer printed `[Foundry IQ] Catalog indexed: 11 chunks.` and `Knowledge base 'contoso-catalog-kb' is ready.`
+- [ ] The deployer printed `[Foundry IQ] Catalog indexed: 10 chunks.` (the exact number can differ by one) and `Knowledge base 'contoso-catalog-kb' is ready.`
 - [ ] In the Azure portal, the search service shows the knowledge source `contoso-catalog-ks`, the knowledge base `contoso-catalog-kb` and an indexer whose last run succeeded.
 - [ ] `MarketingAgent` lists two MCP tools: `marketing-websearch` and `contoso-catalog`.
 - [ ] A campaign prompt returns one message **per customer**, each about that customer's own category.

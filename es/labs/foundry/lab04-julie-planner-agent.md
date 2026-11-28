@@ -788,7 +788,7 @@ flowchart LR
     M[MarketingAgent<br/>prompt agent] -->|McpTool + ProjectConnectionId| C[Conexión del proyecto<br/>foundryiq-kb-connection]
     C -->|identidad administrada del proyecto<br/>Search Index Data Reader| K[Base de conocimiento<br/>contoso-catalog-kb]
     K --> S[Knowledge source<br/>contoso-catalog-ks]
-    S --> I[(Índice<br/>11 chunks)]
+    S --> I[(Índice<br/>10 chunks)]
     B[(Blob: knowledge/<br/>product-catalog.md)] -.->|indexer, identidad del servicio de búsqueda| I
 ```
 
@@ -992,11 +992,11 @@ Salida esperada:
 [Foundry] Buscando toolbox 'marketing-websearch-toolbox'...
 [Foundry] Toolbox 'marketing-websearch-toolbox' no encontrado. Se creará.
 [Foundry] Toolbox 'marketing-websearch-toolbox' creado.
-[Foundry IQ] Subiendo 'product-catalog.md' (21610 bytes) a stcontosoretail<suffix>/knowledge...
+[Foundry IQ] Subiendo 'product-catalog.md' (17972 bytes) a stcontosoretail<suffix>/knowledge...
 [Foundry IQ] Creando/actualizando la knowledge source 'contoso-catalog-ks'...
 [Foundry IQ] Indexando el catálogo (chunking + embeddings)...
 [Foundry IQ] Indexer inProgress... (1/60)
-[Foundry IQ] Catálogo indexado: 11 chunks.
+[Foundry IQ] Catálogo indexado: 10 chunks.
 [Foundry IQ] Creando/actualizando la knowledge base 'contoso-catalog-kb'...
 [Foundry IQ] La knowledge base 'contoso-catalog-kb' está lista.
 [Foundry] Buscando agente 'SqlAgent'...
@@ -1022,7 +1022,7 @@ Salida esperada:
 
 > ⏱️ El primer despliegue tarda unos minutos porque Foundry compila el proyecto de forma remota. Las ejecuciones siguientes con el código sin cambios son mucho más rápidas.
 
-> 💡 Las líneas de Foundry IQ se repiten en cada ejecución, y es a propósito: si editas `product-catalog.md`, la siguiente ejecución lo sube y lo vuelve a indexar, así que el agente ve el cambio sin ningún otro paso.
+> 💡 Las líneas de Foundry IQ se repiten en cada ejecución, y es a propósito: si editas `product-catalog.md`, la siguiente ejecución lo sube y lo vuelve a indexar, así que el agente ve el cambio sin ningún otro paso. El tamaño del archivo y el número de chunks pueden variar un poco según los finales de línea del archivo (un checkout en Windows usa CRLF).
 
 ### Paso 5: Verificar la asignación de rol
 
@@ -1045,7 +1045,7 @@ Antes de probar todo el flujo, mira lo que Foundry IQ construyó a partir del ca
 | **Agentic retrieval** → **Knowledge sources** | `contoso-catalog-ks`, de tipo *Azure Blob* |
 | **Agentic retrieval** → **Knowledge bases** | `contoso-catalog-kb`, con la fuente anterior y retrieval reasoning effort *minimal* |
 | **Search management** → **Indexers** | `contoso-catalog-ks-indexer`, última ejecución *Success* |
-| **Search management** → **Indexes** | `contoso-catalog-ks-index`, con el catálogo dividido en **11 chunks** |
+| **Search management** → **Indexes** | `contoso-catalog-ks-index`, con el catálogo dividido en unos **10 chunks** |
 
 Fíjate en que no creaste el índice, el indexer ni el skillset: la knowledge source generó todos ellos (abre también **Data sources** y **Skillsets**). Ese es el valor de la API de más alto nivel.
 
@@ -1144,7 +1144,7 @@ El laboratorio se considera completado cuando:
 - [ ] `Julie` figura como agente **hosted** con una versión `active`.
 - [ ] La identidad de Julie tiene el rol `Foundry User` sobre el proyecto.
 - [ ] Los logs del agente muestran el grafo DOT impreso al arrancar, con los dos nodos.
-- [ ] El deployer imprimió `[Foundry IQ] Catálogo indexado: 11 chunks.` y `La knowledge base 'contoso-catalog-kb' está lista.`
+- [ ] El deployer imprimió `[Foundry IQ] Catálogo indexado: 10 chunks.` (el número exacto puede variar en una unidad) y `La knowledge base 'contoso-catalog-kb' está lista.`
 - [ ] En el portal de Azure, el servicio de búsqueda muestra la knowledge source `contoso-catalog-ks`, la knowledge base `contoso-catalog-kb` y un indexer cuya última ejecución fue exitosa.
 - [ ] `MarketingAgent` lista dos herramientas MCP: `marketing-websearch` y `contoso-catalog`.
 - [ ] Un prompt de campaña devuelve un mensaje **por cliente**, cada uno sobre su propia categoría.

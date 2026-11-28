@@ -792,7 +792,7 @@ flowchart LR
     M[MarketingAgent<br/>prompt agent] -->|McpTool + ProjectConnectionId| C[Conexão do projeto<br/>foundryiq-kb-connection]
     C -->|managed identity do projeto<br/>Search Index Data Reader| K[Knowledge base<br/>contoso-catalog-kb]
     K --> S[Knowledge source<br/>contoso-catalog-ks]
-    S --> I[(Índice<br/>11 chunks)]
+    S --> I[(Índice<br/>10 chunks)]
     B[(Blob: knowledge/<br/>product-catalog.md)] -.->|indexer, identidade do serviço de busca| I
 ```
 
@@ -996,11 +996,11 @@ Saída esperada:
 [Foundry] Procurando o toolbox 'marketing-websearch-toolbox'...
 [Foundry] Toolbox 'marketing-websearch-toolbox' não encontrado. Será criado.
 [Foundry] Toolbox 'marketing-websearch-toolbox' criado.
-[Foundry IQ] Enviando 'product-catalog.md' (21610 bytes) para stcontosoretail<suffix>/knowledge...
+[Foundry IQ] Enviando 'product-catalog.md' (17972 bytes) para stcontosoretail<suffix>/knowledge...
 [Foundry IQ] Criando/atualizando a knowledge source 'contoso-catalog-ks'...
 [Foundry IQ] Indexando o catálogo (chunking + embeddings)...
 [Foundry IQ] Indexer inProgress... (1/60)
-[Foundry IQ] Catálogo indexado: 11 chunks.
+[Foundry IQ] Catálogo indexado: 10 chunks.
 [Foundry IQ] Criando/atualizando a knowledge base 'contoso-catalog-kb'...
 [Foundry IQ] Knowledge base 'contoso-catalog-kb' pronta.
 [Foundry] Procurando o agente 'SqlAgent'...
@@ -1026,7 +1026,7 @@ Saída esperada:
 
 > ⏱️ A primeira implantação leva alguns minutos porque o Foundry compila o projeto remotamente. As execuções seguintes com o código inalterado são muito mais rápidas.
 
-> 💡 As linhas do Foundry IQ se repetem em toda execução, e isso é intencional: se você editar o `product-catalog.md`, a próxima execução o envia e o reindexa, de modo que o agente vê a mudança sem nenhum outro passo.
+> 💡 As linhas do Foundry IQ se repetem em toda execução, e isso é intencional: se você editar o `product-catalog.md`, a próxima execução o envia e o reindexa, de modo que o agente vê a mudança sem nenhum outro passo. O tamanho do arquivo e o número de chunks podem variar um pouco conforme as quebras de linha do arquivo (um checkout no Windows usa CRLF).
 
 ### Passo 5: Verificar a atribuição de função
 
@@ -1049,7 +1049,7 @@ Antes de testar o fluxo completo, veja o que o Foundry IQ construiu a partir do 
 | **Agentic retrieval** → **Knowledge sources** | `contoso-catalog-ks`, do tipo *Azure Blob* |
 | **Agentic retrieval** → **Knowledge bases** | `contoso-catalog-kb`, com a fonte acima e reasoning effort de recuperação *minimal* |
 | **Search management** → **Indexers** | `contoso-catalog-ks-indexer`, última execução *Success* |
-| **Search management** → **Indexes** | `contoso-catalog-ks-index`, com o catálogo dividido em **11 chunks** |
+| **Search management** → **Indexes** | `contoso-catalog-ks-index`, com o catálogo dividido em cerca de **10 chunks** |
 
 Repare que você não criou o índice, o indexer nem o skillset: a knowledge source gerou todos eles (abra também **Data sources** e **Skillsets**). Esse é o valor da API de nível mais alto.
 
@@ -1148,7 +1148,7 @@ O laboratório é considerado completo quando:
 - [ ] A `Julie` aparece como agente **hosted** com uma versão `active`.
 - [ ] A identidade da Julie possui a função `Foundry User` no projeto.
 - [ ] Os logs do agente mostram o grafo DOT impresso na inicialização, com os dois nós.
-- [ ] O deployer imprimiu `[Foundry IQ] Catálogo indexado: 11 chunks.` e `Knowledge base 'contoso-catalog-kb' pronta.`
+- [ ] O deployer imprimiu `[Foundry IQ] Catálogo indexado: 10 chunks.` (o número exato pode variar em uma unidade) e `Knowledge base 'contoso-catalog-kb' pronta.`
 - [ ] No portal do Azure, o serviço de busca mostra a knowledge source `contoso-catalog-ks`, a knowledge base `contoso-catalog-kb` e um indexer cuja última execução foi bem-sucedida.
 - [ ] O `MarketingAgent` lista duas ferramentas MCP: `marketing-websearch` e `contoso-catalog`.
 - [ ] Um prompt de campanha devolve uma mensagem **por cliente**, cada uma sobre a sua própria categoria.

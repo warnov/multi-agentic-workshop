@@ -45,8 +45,11 @@ extension payload (`extensions.json`) and `.azurefunctions`. Under Functions Cor
 (greeting, OpenAPI, Swagger UI and request validation); on Linux the new SDK was
 verified to publish the same layout in all three languages. All four Bicep
 templates compiled, and all 13 A2A tests passed with Python 3.12 and `tzdata`.
-An actual Codespace rebuild and end-to-end deployment in Azure have not been
-verified.
+Afterwards, in a GitHub Codespace created from the branch (Linux, .NET 10), the
+`deploy.ps1` deployment completed and Lab 4 ran end to end: the knowledge base indexed
+the catalog in 10 chunks, Julie was deployed as a hosted agent, and the campaign
+recommended real catalog products with their prices. Not verified yet: the Function App
+endpoints called directly (the run used demo data because Fabric SQL was not configured).
 
 ## [Foundry IQ] — 2026-11-26: product catalog knowledge base for `MarketingAgent`
 
@@ -129,7 +132,7 @@ Contoso products, with prices, instead of ending every message with a generic
 ### Verified
 
 Deployed end to end with `deploy.ps1 -SearchSku basic` in a clean resource group: Bicep,
-catalog indexing (11 chunks), project connection, `MarketingAgent` with both tools, hosted
+catalog indexing (11 chunks from a Windows checkout, 10 from a Linux checkout), project connection, `MarketingAgent` with both tools, hosted
 Julie and a full campaign. Re-running `JulieAgent` was verified to be idempotent.
 Latency per message with both tools is about 15–25 s.
 
