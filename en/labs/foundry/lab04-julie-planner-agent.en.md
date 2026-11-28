@@ -47,7 +47,7 @@
 	- [Lab steps](#lab-steps)
 		- [Step 1: Configure appsettings.json](#step-1-configure-appsettingsjson)
 		- [Step 2: Ensure Fabric permissions are configured](#step-2-ensure-fabric-permissions-are-configured)
-		- [Step 3: Make sure the Foundry IQ prerequisites exist](#step-3-make-sure-the-foundry-iq-prerequisites-exist)
+		- [Step 3: Give your user the Foundry IQ roles](#step-3-give-your-user-the-foundry-iq-roles)
 		- [Step 4: Deploy and run Julie](#step-4-deploy-and-run-julie)
 		- [Step 5: Verify the role assignment](#step-5-verify-the-role-assignment)
 		- [Step 6: Explore the knowledge base](#step-6-explore-the-knowledge-base)
@@ -128,13 +128,13 @@ See [Toolbox, Web Search, and MCP: how MarketingAgent searches](#toolbox-web-sea
 
 ### Knowledge Bases (Foundry IQ)
 
-Web Search gives `MarketingAgent` knowledge about the *world*; it knows nothing about *Contoso*. Without a source of its own it can only end every message with "visit our catalog". **Foundry IQ** (the new name of Azure AI Search) closes that gap: you point it at your documents, it indexes them, and any agent can query them through a **knowledge base**.
+Web Search gives `MarketingAgent` knowledge about the *world*, but not about *Contoso's own products*. **Foundry IQ** (Azure AI Search for agents) covers that: you point it at your documents, it indexes them, and any agent can query them through a **knowledge base**.
 
 - A **knowledge source** connects Foundry IQ to the content (here, a Blob container with the Contoso product catalog) and builds the whole ingestion pipeline: chunking, vector embeddings and an index.
 - A **knowledge base** groups one or more knowledge sources behind a single retrieval endpoint, and returns the relevant passages **with references**.
 - The knowledge base is exposed over **MCP** and plugs into the agent exactly like the Toolbox does: `McpTool` + `AsProjectTool`.
 
-In this lab the catalog gives `MarketingAgent` real products and prices to recommend, and it keeps the agent from inventing them. See [Foundry IQ: how MarketingAgent knows the product catalog](#foundry-iq-how-marketingagent-knows-the-product-catalog) for the full explanation.
+In this lab the catalog gives `MarketingAgent` the real products and prices to recommend, and keeps the agent from inventing them. See [Foundry IQ: how MarketingAgent knows the product catalog](#foundry-iq-how-marketingagent-knows-the-product-catalog) for the full explanation.
 
 ### Implemented use case: personalized retail campaigns
 
@@ -163,10 +163,8 @@ Demo customers use `@example.invalid` addresses, and the response includes `data
 
 This lab assumes you have already completed:
 
-- The base Foundry infrastructure deployment (`en/labs/foundry/codespaces-setup.md`)
+- The base Foundry infrastructure deployment (`en/labs/foundry/codespaces-setup.md`). It also creates the Foundry IQ resources this lab uses: the search service, the `embedding-deployment` model, the `knowledge` container and the project connection.
 - The Fabric data flow from **Lab 1** (`../fabric/lab01-data-setup.en.md`)
-
-> 🆕 **Foundry IQ prerequisites.** This lab also needs the resources that `deploy.ps1` creates for Foundry IQ: a search service, an embeddings deployment, a `knowledge` container and the project connection. If you deployed the infrastructure **before** this lab included Foundry IQ, you will run the deployment again in [Step 3](#step-3-make-sure-the-foundry-iq-prerequisites-exist): it is safe to repeat and only adds what is missing.
 
 ## Quick checklist
 
@@ -369,7 +367,7 @@ A customer who buys **Bikes** gets a message about a cycling event and bike mode
 
 > 💡 The graph API has no dynamic fan-out (N customers → N parallel invocations of the same node), so the loop lives inside the node. That is what makes per-customer personalization possible today.
 
-> 💡 **Why Julie strips the citations.** Foundry IQ returns references so an agent can *cite* its sources, and the model tends to write them inline (`【6:0†source】`) even when the prompt forbids it. Because the output format is Julie's job (it is built in C#, not in a prompt), the guarantee lives there. Each message takes about 15–25 seconds, since `MarketingAgent` now calls two tools.
+> 💡 **Why Julie strips the citations.** Foundry IQ returns references so an agent can *cite* its sources, and the model tends to write them inline (`【6:0†source】`) even when the prompt forbids it. Because the output format is Julie's job (it is built in C#, not in a prompt), the guarantee lives there. Each message takes about 15–25 seconds, since `MarketingAgent` calls two tools (Web Search and the catalog).
 
 ### Seeing the graph
 
@@ -517,7 +515,7 @@ Design rationale:
 
 - Separating marketing into its own agent decouples creativity from SQL logic.
 - Web Search provides current context without "polluting" Julie with web searches.
-- The catalog turns a generic "visit our catalog" into **real recommendations**: the product name and price come from your own document, not from the model's memory.
+- The catalog gives the agent **real recommendations**: the product name and price come from your own document, not from the model's memory.
 - "Recommend ONLY products returned by the catalog" is what prevents invented products. When a category has no product (for example "Garden Tools"), the agent writes a message about the event and the catalog, without recommending anything.
 - Limiting format/output simplifies later consolidation into campaign JSON.
 - The Toolbox centralizes the web tool at the project level: it can be versioned or its search engine swapped without recompiling `MarketingAgent`.
@@ -667,7 +665,7 @@ This section explains the piece that gives `MarketingAgent` knowledge about Cont
 
 ### What is Foundry IQ?
 
-**Foundry IQ is the new name of Azure AI Search.** It is the same service: the resource type (`Microsoft.Search/searchServices`), the endpoints (`https://<name>.search.windows.net`), the SDKs and the API versions did not change. What the new name highlights is the layer designed for agents, which sits on top of the classic search engine:
+**Foundry IQ is Azure AI Search.** It is the same service: the resource type (`Microsoft.Search/searchServices`), the endpoints (`https://<name>.search.windows.net`), the SDKs and the API versions are those of Azure AI Search, so you will still see that name in places such as older documentation. The name Foundry IQ highlights the layer designed for agents, which sits on top of the classic search engine:
 
 | Level | What you query | What you get back |
 |---|---|---|
@@ -687,13 +685,13 @@ The pieces of the second level:
 
 ### Why MarketingAgent needs it
 
-Before this change, `MarketingAgent` only knew what Web Search told it, so every message ended the same way:
+Web Search alone gives `MarketingAgent` current context but no knowledge of Contoso's products, so without the catalog every message could only end with a generic invitation:
 
 ```text
 ...Visit the Contoso Retail online catalog to find the best products in the category.
 ```
 
-With the catalog as a knowledge base, the same agent writes this (real output of this lab, for a customer whose favorite category is **Bikes**):
+With the catalog as a knowledge base, the agent writes this (real output of this lab, for a customer whose favorite category is **Bikes**):
 
 ```text
 ...To support your road cycling ambitions, take a look at Contoso Outdoor's Road-150 at $3,578.27,
@@ -808,7 +806,7 @@ The tool that the agent sees is called `knowledge_base_retrieve`, the one Foundr
 
 ### Cost and pricing tier
 
-Foundry IQ adds one billable resource to the lab, and you choose its tier when you deploy:
+Foundry IQ comes with one billable resource, the search service, and you choose its tier when you deploy:
 
 ```bash
 pwsh ./deploy.ps1 -TenantName "<your-temporary-tenant>"                      # basic (default)
@@ -949,35 +947,15 @@ Open `en/labs/foundry/code/agents/JulieAgent/appsettings.json` and replace all `
 }
 ```
 
-All these values are obtained from the deployment script output (or from the portal → AI Foundry resource → **Project settings** → **Overview**). `SubscriptionId` and `ResourceGroupName` are used to grant Julie the **Foundry User** role on the project and to tell Foundry IQ which storage account holds the catalog; they are unrelated to `MarketingAgent`'s Web Search tool, which needs no connection or credentials. `SearchEndpoint` and `StorageAccountName` are the two new values for Foundry IQ: the deployment script prints them as **Search Endpoint** and **Storage Account**.
+All these values are obtained from the deployment script output (or from the portal → AI Foundry resource → **Project settings** → **Overview**). `SubscriptionId` and `ResourceGroupName` are used to grant Julie the **Foundry User** role on the project and to tell Foundry IQ which storage account holds the catalog; they are unrelated to `MarketingAgent`'s Web Search tool, which needs no connection or credentials. `SearchEndpoint` and `StorageAccountName` are the two values for Foundry IQ: the deployment script prints them as **Search Endpoint** and **Storage Account**.
 
 ### Step 2: Ensure Fabric permissions are configured
 
 Before running, confirm that you have already completed the **Manual configuration of permissions in Fabric** section in this document (Parts A and B). If you haven't, the Function App will not be able to execute SQL against the Warehouse and `SqlAgent` will fail.
 
-### Step 3: Make sure the Foundry IQ prerequisites exist
+### Step 3: Give your user the Foundry IQ roles
 
-`MarketingAgent` now queries a product catalog, so two things must be in place before you run Julie. If you deployed the infrastructure **after** Foundry IQ was added to the lab, both are already done and you can go straight to Step 4. Otherwise, do the following.
-
-**1. Deploy the Foundry IQ resources.** Run the deployment script again, from the `setup/op-flex` folder. It is idempotent: it keeps what you already have and only adds the search service, the embeddings deployment, the `knowledge` container, the three roles and the project connection.
-
-```bash
-cd /workspaces/multi-agentic-workshop/en/labs/foundry/setup/op-flex
-pwsh ./deploy.ps1 -TenantName "<your-temporary-tenant>"
-```
-
-The search service tier is the `-SearchSku` parameter: `basic` by default (about US$2.5 per day), or `free` if you do not have another free search service in the subscription. See [Cost and pricing tier](#cost-and-pricing-tier).
-
-> ⏱️ Creating the search service is the slowest part of the deployment. It can take 10 minutes or more; this is normal.
-
-When it finishes, the summary shows two new lines. Copy them to `appsettings.json` (Step 1) if you have not done so:
-
-```text
-  Search Service (Foundry IQ): srch-contosoretail-<suffix> [basic]
-  Search Endpoint:             https://srch-contosoretail-<suffix>.search.windows.net
-```
-
-**2. Give your own user the Foundry IQ roles.** Julie's deployer uploads the catalog and creates the knowledge base **with your identity**. Being Owner is not enough, because the roles that cover these data operations are separate from ownership. Run `assign-role.sh` again: besides *Cognitive Services User* it now assigns *Search Service Contributor*, *Search Index Data Contributor* and *Storage Blob Data Contributor* on the resource group.
+Julie's deployer uploads the catalog and creates the knowledge base **with your own identity**. Being Owner is not enough, because the roles that cover these data operations are separate from ownership. The `assign-role.sh` script assigns them on the resource group, together with *Cognitive Services User*: *Search Service Contributor*, *Search Index Data Contributor* and *Storage Blob Data Contributor*.
 
 ```bash
 cd /workspaces/multi-agentic-workshop/en/labs/foundry/setup
@@ -1002,7 +980,7 @@ On startup, the program:
 1. Downloads the OpenAPI spec from the Function App (may take a few seconds).
 2. Creates (or reuses) the Web Search Toolbox.
 3. **Prepares the Foundry IQ knowledge base**: uploads the catalog, creates the knowledge source and the knowledge base, and waits for the indexing to finish.
-4. Asks whether to recreate `SqlAgent` and `MarketingAgent`. Answer `n` to keep the existing ones. Answer `y` for `MarketingAgent` if it was created before this lab included the catalog: it has to be recreated to receive the new tool.
+4. Creates `SqlAgent` and `MarketingAgent`. If they already exist (for example, when you run the program again), it asks whether to recreate them: answer `n` to keep them, or `y` after you change an agent's prompt or tools so that the new definition is deployed.
 5. Checks the `kind` of the existing `Julie`. If she is still a `workflow`, it asks permission to delete her, because the `kind` cannot be changed in place.
 6. Uploads the `JulieHosted` folder and waits for Foundry to build and provision it.
 7. Assigns the `Foundry User` role to Julie's new identity.
@@ -1012,7 +990,8 @@ Expected output:
 
 ```text
 [Foundry] Looking for toolbox 'marketing-websearch-toolbox'...
-[Foundry] Toolbox 'marketing-websearch-toolbox' already exists, reusing it.
+[Foundry] Toolbox 'marketing-websearch-toolbox' not found. Creating it.
+[Foundry] Toolbox 'marketing-websearch-toolbox' created.
 [Foundry IQ] Uploading 'product-catalog.md' (21610 bytes) to stcontosoretail<suffix>/knowledge...
 [Foundry IQ] Creating/updating knowledge source 'contoso-catalog-ks'...
 [Foundry IQ] Indexing the catalog (chunking + embeddings)...
@@ -1021,10 +1000,11 @@ Expected output:
 [Foundry IQ] Creating/updating knowledge base 'contoso-catalog-kb'...
 [Foundry IQ] Knowledge base 'contoso-catalog-kb' is ready.
 [Foundry] Searching for agent 'SqlAgent'...
-[Foundry] Agent 'SqlAgent' found
-[Foundry] Delete 'SqlAgent' and recreate it from scratch? (y/N): n
-[Foundry] Keeping existing 'SqlAgent'.
-...
+[Foundry] Agent 'SqlAgent' not found. A new one will be created.
+[Foundry] Agent 'SqlAgent' created (v1)
+[Foundry] Searching for agent 'MarketingAgent'...
+[Foundry] Agent 'MarketingAgent' not found. A new one will be created.
+[Foundry] Agent 'MarketingAgent' created (v1)
 [Foundry] Agent 'Julie' not found. A new one will be created.
 [Foundry] Uploading Julie hosted agent source from .../JulieHosted...
 [Foundry] Julie version 1 created. Waiting for provisioning...
@@ -1173,12 +1153,12 @@ The lab is considered complete when:
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `[Foundry IQ] Could not upload the catalog (403)` or `Could not create the knowledge source (403)` | Your user lacks the Foundry IQ roles: *Owner* does not include the roles for these data operations | Run `assign-role.sh` ([Step 3](#step-3-make-sure-the-foundry-iq-prerequisites-exist)) and wait ~1 minute |
-| `Set SearchEndpoint and StorageAccountName in appsettings.json` | The two new values are still placeholders | Copy `Search Endpoint` and `Storage Account` from the deployment summary ([Step 1](#step-1-configure-appsettingsjson)) |
-| Upload fails with `ContainerNotFound` or the search host does not resolve | The infrastructure was deployed before Foundry IQ was added | Run `deploy.ps1` again ([Step 3](#step-3-make-sure-the-foundry-iq-prerequisites-exist)) |
+| `[Foundry IQ] Could not upload the catalog (403)` or `Could not create the knowledge source (403)` | Your user lacks the Foundry IQ roles: *Owner* does not include the roles for these data operations | Run `assign-role.sh` ([Step 3](#step-3-give-your-user-the-foundry-iq-roles)) and wait ~1 minute |
+| `Set SearchEndpoint and StorageAccountName in appsettings.json` | The two values are still placeholders | Copy `Search Endpoint` and `Storage Account` from the deployment summary ([Step 1](#step-1-configure-appsettingsjson)) |
+| Upload fails with `ContainerNotFound` or the search host does not resolve | `SearchEndpoint` or `StorageAccountName` in `appsettings.json` belong to another deployment, or the deployment did not finish | Compare them with the deployment summary; if the deployment failed, run the deployment script again with the same parameters (it is safe to repeat) |
 | Deployment fails with `ServiceQuotaExceeded` on the search service | You used `-SearchSku free` and the subscription already has a free search service | Deploy with the default `basic`: `-SearchSku basic` |
 | `[Foundry IQ] The indexer finished with status 'transientFailure'...` | The search service identity cannot read the Blob or call the embeddings model yet (roles still propagating) | Wait a minute and run `dotnet run` again; check that the embeddings deployment exists and has quota |
-| Julie's messages recommend no product at all | `MarketingAgent` was created before it had the catalog tool | Run `dotnet run` and answer `y` to recreate `MarketingAgent` |
+| Julie's messages recommend no product at all | `MarketingAgent` kept an older definition, for example because you answered `n` when the deployer asked whether to recreate it after changing its tools or prompt | Run `dotnet run` and answer `y` to recreate `MarketingAgent` |
 | Messages recommend products that are not in the catalog | The prompt lost the "Recommend ONLY products returned by the catalog" rule, or you changed the catalog without running the deployer again | Restore the rule; run `dotnet run` so that the edited catalog is re-indexed |
 | The e-mail bodies contain `【6:0†source】` | Julie's `CitationMarker` cleanup was removed | Restore the `CitationMarker.Replace(...)` in `WriteCampaign` and run `dotnet run` to deploy a new Julie version |
 | The answer comes back **empty** but nothing failed | `includeWorkflowOutputsInResponse` left at its default `false` | Set it to `true` in `AsAIAgent(...)` |

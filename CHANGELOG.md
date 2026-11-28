@@ -80,8 +80,8 @@ Contoso products, with prices, instead of ending every message with a generic
   Contributor* and *Storage Blob Data Contributor* to the user on the resource group.
   Owner does not include these data-plane roles.
 - **Lab 4 documentation**: a *Knowledge Bases (Foundry IQ)* concept, a full
-  *Foundry IQ: how MarketingAgent knows the product catalog* section, and two new steps:
-  *Step 3: Make sure the Foundry IQ prerequisites exist* and *Step 6: Explore the
+  *Foundry IQ: how MarketingAgent knows the product catalog* section, and two steps:
+  *Step 3: Give your user the Foundry IQ roles* and *Step 6: Explore the
   knowledge base*. Also updated `README`, `setup.md`, `codespaces-setup.md` and the
   root `readme.md` of each language.
 
