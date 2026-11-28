@@ -658,33 +658,10 @@ while (true)
     {
         ResponseResult response = responseClient.CreateResponse(input);
 
-        // --- DEBUG ---
         Console.WriteLine();
-        Console.WriteLine($"  [DEBUG] Status: {response.Status}");
-
-        // Serialize full response to JSON to inspect structure
-        try
-        {
-            var jsonOpts = new JsonSerializerOptions { WriteIndented = true, MaxDepth = 10 };
-            var responseJson = JsonSerializer.Serialize(response, jsonOpts);
-            Console.WriteLine($"  [DEBUG] Response JSON ({responseJson.Length} chars):");
-            Console.WriteLine(responseJson.Length > 3000 ? responseJson[..3000] + "\n  ... (truncated)" : responseJson);
-        }
-        catch (Exception serEx)
-        {
-            Console.WriteLine($"  [DEBUG] Could not serialize response: {serEx.Message}");
-            // Fallback: dump properties via reflection
-            foreach (var prop in response.GetType().GetProperties())
-            {
-                try
-                {
-                    var val = prop.GetValue(response);
-                    var valStr = val?.ToString() ?? "(null)";
-                    Console.WriteLine($"  [DEBUG] {prop.Name} ({prop.PropertyType.Name}): {(valStr.Length > 200 ? valStr[..200] + "..." : valStr)}");
-                }
-                catch { Console.WriteLine($"  [DEBUG] {prop.Name}: <error reading>"); }
-            }
-        }
+        Console.WriteLine($"  [Status] {response.Status}");
+        if (response.Error is not null)
+            Console.WriteLine($"  [Error] {response.Error.Message}");
 
         var outputText = response.GetOutputText();
         if (!string.IsNullOrEmpty(outputText))
@@ -697,7 +674,6 @@ while (true)
             Console.WriteLine();
             Console.WriteLine("[No output text returned by the agent]");
         }
-        // --- FIN DEBUG ---
     }
     catch (Exception ex)
     {

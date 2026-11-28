@@ -664,6 +664,8 @@ while (true)
 
         Console.WriteLine();
         Console.WriteLine($"  [Status] {response.Status}");
+        if (response.Error is not null)
+            Console.WriteLine($"  [Error] {response.Error.Message}");
 
         var outputText = response.GetOutputText();
         if (!string.IsNullOrEmpty(outputText))

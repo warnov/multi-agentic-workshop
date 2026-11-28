@@ -1,8 +1,8 @@
 {
   "IsEncrypted": false,
   "Values": {
-    "AzureWebJobsStorage__accountName": "stcontosoretailyuub2",
-    "StorageAccountName": "stcontosoretailyuub2",
+    "AzureWebJobsStorage__accountName": "stcontosoretail<suffix>",
+    "StorageAccountName": "stcontosoretail<suffix>",
     "FUNCTIONS_WORKER_RUNTIME": "dotnet-isolated",
     "BillTemplate": "https://raw.githubusercontent.com/warnov/multi-agentic-workshop/refs/heads/master/assets/bill-template.pt.html"
   }

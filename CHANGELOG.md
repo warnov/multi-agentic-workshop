@@ -36,6 +36,10 @@ workshop attendees.
   code-only publish (Option B) builds the zip with `zip` instead of `Compress-Archive`.
   The single-line commands also run unchanged in PowerShell 7. Also fixed the
   `assign-role.sh` path in `setup.md` and a truncated command block in `README.en.md`.
+- Cleaned up examples and output: Julie's chat no longer prints the `[DEBUG]` dump of the
+  response JSON (EN) and, in all three languages, prints the error message when a response
+  has one; the English `AndersAgent/appsettings.json` and the three
+  `local.settings.json.example` use `<suffix>` placeholders instead of real values.
 
 Verified locally: all three Release solutions built with an isolated .NET 10
 SDK and runtime. All three Functions packages contained the host files, the

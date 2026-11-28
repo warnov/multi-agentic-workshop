@@ -1075,7 +1075,7 @@ Crea una campaña para clientes que hayan comprado bicicletas
 Genera una campaña para clientes cuya categoría favorita sea Clothing
 ```
 
-El grafo se ejecuta en orden: `query-customers` obtiene el segmento y `write-campaign` pide a `MarketingAgent` un mensaje por cliente:
+El grafo se ejecuta en orden: `query-customers` obtiene el segmento y `write-campaign` pide a `MarketingAgent` un mensaje por cliente. La consola imprime una línea de estado (`[Estado] Completed`) y luego la campaña:
 
 ```json
 {
@@ -1129,9 +1129,9 @@ La mitad de marketing funciona exactamente igual que con datos reales, mientras 
 Con `JULIE_DATA_MODE=real` la misma situación falla en lugar de continuar, con estado `Failed` y el error completo de `SqlExecutor`, que es lo que quieres mientras diagnosticas la conexión:
 
 ```text
-[DEBUG] Status: Failed
-"Message": "{ \"error\": \"Validation Error\", \"message\": \"('HTTP error 400: Bad Request', ...
-            \"func_call_name\": \"sqlExecutor\", \"spec_id\": \"SqlExecutor\" ... }"
+  [Estado] Failed
+  [Error] { "error": "Validation Error", "message": "('HTTP error 400: Bad Request', ...
+            "func_call_name": "sqlExecutor", "spec_id": "SqlExecutor" ... }
 ```
 
 > ⏱️ Cada cliente tarda unos 15–25 segundos, porque `MarketingAgent` llama a Web Search y al catálogo antes de escribir. Un segmento con muchos clientes tarda proporcionalmente más: el bucle es secuencial.

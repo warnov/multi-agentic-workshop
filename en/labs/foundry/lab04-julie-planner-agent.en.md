@@ -1075,7 +1075,7 @@ Create a campaign for customers who have purchased bicycles
 Generate a campaign for customers whose favorite category is Clothing
 ```
 
-The graph runs in order: `query-customers` gets the segment, `write-campaign` asks `MarketingAgent` for one message per customer:
+The graph runs in order: `query-customers` gets the segment, `write-campaign` asks `MarketingAgent` for one message per customer. The console prints a status line (`[Status] Completed`) and then the campaign:
 
 ```json
 {
@@ -1126,7 +1126,13 @@ The demo customers use the generic categories *Bikes*, *Clothing*, *Accessories*
 
 The marketing half works exactly as it would with real data, while `dataSource`, `isDemoData` and `warning` make it impossible to mistake the result for real customers.
 
-With `JULIE_DATA_MODE=real` the same situation fails instead, with status `Failed` and the full `SqlExecutor` error, which is what you want while diagnosing the connection.
+With `JULIE_DATA_MODE=real` the same situation fails instead, with status `Failed` and the full `SqlExecutor` error, which is what you want while diagnosing the connection:
+
+```text
+  [Status] Failed
+  [Error] { "error": "Validation Error", "message": "('HTTP error 400: Bad Request', ...
+            "func_call_name": "sqlExecutor", "spec_id": "SqlExecutor" ... }
+```
 
 > ⏱️ Each customer takes about 15–25 seconds, because `MarketingAgent` calls Web Search and the catalog before writing. A segment with many customers takes proportionally longer: the loop is sequential.
 
