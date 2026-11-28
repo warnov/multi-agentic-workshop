@@ -156,7 +156,6 @@ El resultado debería contener estos mismos elementos (los nombres pueden variar
 | Function App        | `func-contosoretail-{suffix}` | API de Contoso Retail (.NET 10, dotnet-isolated)             |
 | AI Foundry Resource | `ais-contosoretail-{suffix}`  | Recurso unificado de AI Foundry (AI Services + gestión de proyectos) con modelo GPT-5.1 desplegado |
 | AI Foundry Project  | `aip-contosoretail-{suffix}`  | Proyecto de trabajo dentro del Foundry Resource              |
-| Deployment de embeddings | `embedding-deployment`   | `text-embedding-3-small`, usado por Foundry IQ para vectorizar el catálogo de productos (Lab 4) |
 | Servicio de búsqueda (Foundry IQ) | `srch-contosoretail-{suffix}` | Sirve el catálogo de productos a `MarketingAgent` (Lab 4). El nivel se define con `-SearchSku`, `basic` por defecto |
 
 > 💰 **Foundry IQ añade un recurso facturable.** Con el nivel `basic` por defecto cuesta unos US$2.5 por día mientras exista. Para evitar el costo puedes desplegar con `-SearchSku free`, pero una suscripción permite solo **un** servicio de búsqueda gratuito: si ya tienes uno, el despliegue falla con `ServiceQuotaExceeded`, así que usa el valor por defecto. Elimina el grupo de recursos al terminar el taller.

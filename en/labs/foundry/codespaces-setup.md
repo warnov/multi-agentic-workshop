@@ -305,7 +305,6 @@ The result should include these resources:
 | Function App        | `func-contosoretail-{suffix}`   | Contoso Retail API (.NET 10, dotnet-isolated) |
 | AI Foundry Resource | `ais-contosoretail-{suffix}`    | AI Services + Foundry projects with GPT-5.1 |
 | AI Foundry Project  | `aip-contosoretail-{suffix}`    | Working project in Foundry |
-| Embeddings deployment | `embedding-deployment`        | `text-embedding-3-small`, used by Foundry IQ to vectorize the catalog (Lab 4) |
 | Search service (Foundry IQ) | `srch-contosoretail-{suffix}` | Serves the product catalog to `MarketingAgent` (Lab 4) |
 
 > **Note:** The Web Search Toolbox and the Foundry IQ knowledge base used by `MarketingAgent` don't appear here: they aren't ARM resources, they are created automatically when `JulieAgent` runs (a data-plane call, same as agent creation).
