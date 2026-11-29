@@ -468,30 +468,53 @@ julieDefinition.EnvironmentVariables.Add("AZURE_AI_MODEL_DEPLOYMENT_NAME", model
 // auto permite a Julie caer a clientes de demostración claramente marcados cuando falta Fabric SQL.
 julieDefinition.EnvironmentVariables.Add("JULIE_DATA_MODE", config["JulieDataMode"] ?? "auto");
 
-// Justo después de crear los especialistas, el servicio puede rechazar la nueva versión con un
-// 409 mientras la identidad del proyecto aún se está actualizando. Pide leer el agente de nuevo
-// y reintentar, así que se espera y se reintenta en lugar de fallar todo el despliegue.
-const int maxCreateAttempts = 6;
-ProjectsAgentVersion julieVersion;
-for (var createAttempt = 1; ; createAttempt++)
+async Task<ProjectsAgentVersion> CreateJulieVersionAsync() =>
+    await agentsClient.CreateAgentVersionFromCodeAsync(
+        agentName: julieAgentName,
+        filePath: hostedSourcePath,
+        metadata: new AgentVersionFromCodeMetadata(julieDefinition));
+
+// Ofrece borrar a Julie para crearla de nuevo desde cero.
+bool JulieDeletedToRetry()
 {
-    try
+    string currentJson;
+    try { currentJson = agentsClient.GetAgent(julieAgentName).GetRawResponse().Content.ToString(); }
+    catch (ClientResultException ex) when (ex.Status == 404)
     {
-        julieVersion = await agentsClient.CreateAgentVersionFromCodeAsync(
-            agentName: julieAgentName,
-            filePath: hostedSourcePath,
-            metadata: new AgentVersionFromCodeMetadata(julieDefinition));
-        break;
+        Console.WriteLine("[Foundry] 'Julie' todavía no existe, así que el conflicto está en el proyecto, no en el registro de su agente.");
+        Console.WriteLine("[Foundry] Comprueba en el portal de Azure que el proyecto tiene una identidad asignada por el sistema (Identidad), espera unos minutos y ejecuta el deployer de nuevo.");
+        Console.WriteLine("[Foundry] Si sigue fallando, contacta con soporte e incluye el ID de la solicitud indicado arriba.");
+        return false;
     }
-    catch (ClientResultException ex) when (ex.Status == 409
-        && ex.Message.Contains("identity changed", StringComparison.OrdinalIgnoreCase)
-        && createAttempt < maxCreateAttempts)
-    {
-        Console.WriteLine($"[Foundry] La identidad del proyecto aún se está actualizando (409). Reintentando en 20 segundos ({createAttempt}/{maxCreateAttempts - 1})...");
-        await Task.Delay(TimeSpan.FromSeconds(20));
-        try { agentsClient.GetAgent(julieAgentName); }
-        catch (ClientResultException notFound) when (notFound.Status == 404) { }
-    }
+
+    Console.WriteLine("[Foundry] Agente 'Julie' actual:");
+    Console.WriteLine(currentJson.Length > 1500 ? currentJson[..1500] + "..." : currentJson);
+    Console.Write($"[Foundry] ¿Borrar '{julieAgentName}' y crearla de nuevo desde cero? (s/N): ");
+    var answer = Console.ReadLine()?.Trim();
+    if (!string.Equals(answer, "s", StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(answer, "si", StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(answer, "sí", StringComparison.OrdinalIgnoreCase))
+        return false;
+
+    agentsClient.DeleteAgent(julieAgentName, force: true);
+    Console.WriteLine($"[Foundry] Agente '{julieAgentName}' borrado.");
+    return true;
+}
+
+ProjectsAgentVersion julieVersion;
+try
+{
+    julieVersion = await CreateJulieVersionAsync();
+}
+catch (ClientResultException ex) when (ex.Status == 409
+    && ex.Message.Contains("identity changed", StringComparison.OrdinalIgnoreCase))
+{
+    // El servicio rechaza la versión con "The project workspace identity changed during
+    // version creation" y esperar no lo resuelve, así que se ofrece recrear a Julie.
+    var requestId = System.Text.RegularExpressions.Regex.Match(ex.Message, "Request ID: ([0-9a-f]+)").Groups[1].Value;
+    Console.WriteLine($"[Foundry] El servicio rechazó la nueva versión (409, solicitud {requestId}): la identidad del workspace del proyecto cambió durante la creación de la versión.");
+    if (!JulieDeletedToRetry()) throw;
+    julieVersion = await CreateJulieVersionAsync();
 }
 
 Console.WriteLine($"[Foundry] Versión {julieVersion.Version} de Julie creada. Esperando el aprovisionamiento...");

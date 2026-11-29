@@ -463,30 +463,52 @@ julieDefinition.EnvironmentVariables.Add("AZURE_AI_MODEL_DEPLOYMENT_NAME", model
 // auto lets Julie fall back to clearly marked demo customers when Fabric SQL is missing.
 julieDefinition.EnvironmentVariables.Add("JULIE_DATA_MODE", config["JulieDataMode"] ?? "auto");
 
-// Right after the specialists are created, the service may reject the new version with a 409
-// while the project identity is still being updated. It asks to read the agent again and
-// retry, so this waits and retries instead of failing the whole deployment.
-const int maxCreateAttempts = 6;
-ProjectsAgentVersion julieVersion;
-for (var createAttempt = 1; ; createAttempt++)
+async Task<ProjectsAgentVersion> CreateJulieVersionAsync() =>
+    await agentsClient.CreateAgentVersionFromCodeAsync(
+        agentName: julieAgentName,
+        filePath: hostedSourcePath,
+        metadata: new AgentVersionFromCodeMetadata(julieDefinition));
+
+// Offers to delete Julie so that she is created again from scratch.
+bool JulieDeletedToRetry()
 {
-    try
+    string currentJson;
+    try { currentJson = agentsClient.GetAgent(julieAgentName).GetRawResponse().Content.ToString(); }
+    catch (ClientResultException ex) when (ex.Status == 404)
     {
-        julieVersion = await agentsClient.CreateAgentVersionFromCodeAsync(
-            agentName: julieAgentName,
-            filePath: hostedSourcePath,
-            metadata: new AgentVersionFromCodeMetadata(julieDefinition));
-        break;
+        Console.WriteLine("[Foundry] 'Julie' does not exist yet, so the conflict is on the project side, not in her agent record.");
+        Console.WriteLine("[Foundry] Check in the Azure portal that the project has a System assigned identity (Identity), wait a few minutes and run the deployer again.");
+        Console.WriteLine("[Foundry] If it keeps failing, contact support and include the request ID above.");
+        return false;
     }
-    catch (ClientResultException ex) when (ex.Status == 409
-        && ex.Message.Contains("identity changed", StringComparison.OrdinalIgnoreCase)
-        && createAttempt < maxCreateAttempts)
-    {
-        Console.WriteLine($"[Foundry] The project identity is still being updated (409). Retrying in 20 seconds ({createAttempt}/{maxCreateAttempts - 1})...");
-        await Task.Delay(TimeSpan.FromSeconds(20));
-        try { agentsClient.GetAgent(julieAgentName); }
-        catch (ClientResultException notFound) when (notFound.Status == 404) { }
-    }
+
+    Console.WriteLine("[Foundry] Current 'Julie' agent:");
+    Console.WriteLine(currentJson.Length > 1500 ? currentJson[..1500] + "..." : currentJson);
+    Console.Write($"[Foundry] Delete '{julieAgentName}' and create her again from scratch? (y/N): ");
+    var answer = Console.ReadLine()?.Trim();
+    if (!string.Equals(answer, "y", StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(answer, "yes", StringComparison.OrdinalIgnoreCase))
+        return false;
+
+    agentsClient.DeleteAgent(julieAgentName, force: true);
+    Console.WriteLine($"[Foundry] Agent '{julieAgentName}' deleted.");
+    return true;
+}
+
+ProjectsAgentVersion julieVersion;
+try
+{
+    julieVersion = await CreateJulieVersionAsync();
+}
+catch (ClientResultException ex) when (ex.Status == 409
+    && ex.Message.Contains("identity changed", StringComparison.OrdinalIgnoreCase))
+{
+    // The service rejects the version with "The project workspace identity changed during
+    // version creation" and waiting does not clear it, so recreating Julie is offered instead.
+    var requestId = System.Text.RegularExpressions.Regex.Match(ex.Message, "Request ID: ([0-9a-f]+)").Groups[1].Value;
+    Console.WriteLine($"[Foundry] The service rejected the new version (409, request {requestId}): the project workspace identity changed during version creation.");
+    if (!JulieDeletedToRetry()) throw;
+    julieVersion = await CreateJulieVersionAsync();
 }
 
 Console.WriteLine($"[Foundry] Julie version {julieVersion.Version} created. Waiting for provisioning...");

@@ -9,15 +9,17 @@ This file is intentionally **English-only and not duplicated** under `en/`, `es/
 `pt/`: unlike the lab documents, it targets maintainers/architects rather than
 workshop attendees.
 
-## [Fix] — 2026-11-29: `JulieDeployer` retries the 409 "project workspace identity changed"
+## [Fix] — 2026-11-29: `JulieDeployer` and the 409 "project workspace identity changed"
 
-Uploading Julie right after `SqlAgent` and `MarketingAgent` were created or recreated could
-fail with `HTTP 409 conflict: The project workspace identity changed during version
-creation. Read the current agent and retry.` The deployer now does what the service asks:
-it waits 20 seconds, reads Julie again and retries `CreateAgentVersionFromCodeAsync`, up to
-five retries, and only for that specific 409 (any other error still surfaces immediately).
-Applied identically across `en/`, `es/`, `pt/`; the Lab 4 troubleshooting table has a row for
-the case where the retries run out.
+Uploading Julie can fail with `HTTP 409 conflict: The project workspace identity changed
+during version creation. Read the current agent and retry.` A first attempt to wait and retry
+(five retries, 20 seconds apart) did not help: the conflict persisted for more than 100
+seconds, so it is not a timing issue and the root cause is still unknown. The retry was
+replaced by a diagnosis: on that specific 409 the deployer prints the request ID and, if
+`Julie` already exists, her current record, and offers to delete her (`force: true`) and
+create her from scratch; if she does not exist it points at the project's system-assigned
+identity. Applied identically across `en/`, `es/`, `pt/`, with a row in the Lab 4
+troubleshooting table.
 
 ## [Docs] — 2026-11-29: the guides describe only the current design
 

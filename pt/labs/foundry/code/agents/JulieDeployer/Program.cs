@@ -467,30 +467,52 @@ julieDefinition.EnvironmentVariables.Add("AZURE_AI_MODEL_DEPLOYMENT_NAME", model
 // auto permite à Julie cair para clientes de demonstração claramente marcados quando falta o Fabric SQL.
 julieDefinition.EnvironmentVariables.Add("JULIE_DATA_MODE", config["JulieDataMode"] ?? "auto");
 
-// Logo após criar os especialistas, o serviço pode rejeitar a nova versão com um 409
-// enquanto a identidade do projeto ainda está sendo atualizada. Ele pede para ler o agente
-// de novo e tentar outra vez, então espera e tenta novamente em vez de falhar todo o deploy.
-const int maxCreateAttempts = 6;
-ProjectsAgentVersion julieVersion;
-for (var createAttempt = 1; ; createAttempt++)
+async Task<ProjectsAgentVersion> CreateJulieVersionAsync() =>
+    await agentsClient.CreateAgentVersionFromCodeAsync(
+        agentName: julieAgentName,
+        filePath: hostedSourcePath,
+        metadata: new AgentVersionFromCodeMetadata(julieDefinition));
+
+// Oferece apagar a Julie para criá-la novamente do zero.
+bool JulieDeletedToRetry()
 {
-    try
+    string currentJson;
+    try { currentJson = agentsClient.GetAgent(julieAgentName).GetRawResponse().Content.ToString(); }
+    catch (ClientResultException ex) when (ex.Status == 404)
     {
-        julieVersion = await agentsClient.CreateAgentVersionFromCodeAsync(
-            agentName: julieAgentName,
-            filePath: hostedSourcePath,
-            metadata: new AgentVersionFromCodeMetadata(julieDefinition));
-        break;
+        Console.WriteLine("[Foundry] A 'Julie' ainda não existe, então o conflito está no projeto, não no registro do agente dela.");
+        Console.WriteLine("[Foundry] Verifique no portal do Azure se o projeto tem uma identidade atribuída pelo sistema (Identidade), aguarde alguns minutos e execute o deployer novamente.");
+        Console.WriteLine("[Foundry] Se continuar falhando, entre em contato com o suporte e inclua o ID da solicitação indicado acima.");
+        return false;
     }
-    catch (ClientResultException ex) when (ex.Status == 409
-        && ex.Message.Contains("identity changed", StringComparison.OrdinalIgnoreCase)
-        && createAttempt < maxCreateAttempts)
-    {
-        Console.WriteLine($"[Foundry] A identidade do projeto ainda está sendo atualizada (409). Tentando novamente em 20 segundos ({createAttempt}/{maxCreateAttempts - 1})...");
-        await Task.Delay(TimeSpan.FromSeconds(20));
-        try { agentsClient.GetAgent(julieAgentName); }
-        catch (ClientResultException notFound) when (notFound.Status == 404) { }
-    }
+
+    Console.WriteLine("[Foundry] Agente 'Julie' atual:");
+    Console.WriteLine(currentJson.Length > 1500 ? currentJson[..1500] + "..." : currentJson);
+    Console.Write($"[Foundry] Apagar '{julieAgentName}' e criá-la novamente do zero? (s/N): ");
+    var answer = Console.ReadLine()?.Trim();
+    if (!string.Equals(answer, "s", StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(answer, "sim", StringComparison.OrdinalIgnoreCase))
+        return false;
+
+    agentsClient.DeleteAgent(julieAgentName, force: true);
+    Console.WriteLine($"[Foundry] Agente '{julieAgentName}' apagado.");
+    return true;
+}
+
+ProjectsAgentVersion julieVersion;
+try
+{
+    julieVersion = await CreateJulieVersionAsync();
+}
+catch (ClientResultException ex) when (ex.Status == 409
+    && ex.Message.Contains("identity changed", StringComparison.OrdinalIgnoreCase))
+{
+    // O serviço rejeita a versão com "The project workspace identity changed during
+    // version creation" e esperar não resolve, então se oferece recriar a Julie.
+    var requestId = System.Text.RegularExpressions.Regex.Match(ex.Message, "Request ID: ([0-9a-f]+)").Groups[1].Value;
+    Console.WriteLine($"[Foundry] O serviço rejeitou a nova versão (409, solicitação {requestId}): a identidade do workspace do projeto mudou durante a criação da versão.");
+    if (!JulieDeletedToRetry()) throw;
+    julieVersion = await CreateJulieVersionAsync();
 }
 
 Console.WriteLine($"[Foundry] Versão {julieVersion.Version} da Julie criada. Aguardando o provisionamento...");
