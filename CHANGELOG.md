@@ -9,6 +9,29 @@ This file is intentionally **English-only and not duplicated** under `en/`, `es/
 `pt/`: unlike the lab documents, it targets maintainers/architects rather than
 workshop attendees.
 
+## [Naming] — 2026-11-29: `JulieAgent` and `AndersAgent` become `JulieDeployer` and `AndersDeployer`
+
+The two console apps that provision the agents and chat with them were named like
+the agents themselves, so `JulieAgent` looked like Julie when she is actually
+`JulieHosted`. They now say what they do (the guides already called them "the
+deployer"). Applied identically across `en/`, `es/`, `pt/`.
+
+- `code/agents/JulieAgent/` is now `JulieDeployer/` (`JulieDeployer.csproj`) and
+  `code/agents/AndersAgent/` is now `AndersDeployer/` (`AndersDeployer.csproj`). The
+  files were moved with `git mv`, so their history follows them. The root namespaces
+  follow (`JulieDeployer`, `AndersDeployer.MsFoundry`). The agents keep their Foundry
+  names (`Anders`, `Julie`, `SqlAgent`, `MarketingAgent`) and `JulieHosted` is unchanged.
+- Updated the solution files, the code comments and messages, Labs 3 and 4, the
+  `README`, `setup.md`, `codespaces-setup.md`, the `assign-role.sh` comment and the
+  Bicep comments, plus the Spanish deck notes.
+- Left unchanged on purpose: the older entries in this file keep the names they had at
+  the time, and the Lab 4 note about the removed `JulieAgent.cs` still refers to that
+  historical file.
+- Checked: every changed file equals its original except for the renamed names, the
+  three solutions build, and the Bicep templates compile to the same ARM output. In an
+  existing clone, after pulling you can delete the old `JulieAgent/` and `AndersAgent/`
+  folders: only ignored `bin/` and `obj/` build output stays behind.
+
 ## [Unreleased] — .NET 10 LTS
 
 - Retargeted `FxContosoRetail` in EN, ES and PT, and `JulieBackup` in PT, to

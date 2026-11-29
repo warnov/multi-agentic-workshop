@@ -78,7 +78,7 @@ var aiFoundryName = 'ais-contosoretail-${suffix}'
 var aiProjectName = 'aip-contosoretail-${suffix}'
 var searchServiceName = 'srch-contosoretail-${suffix}'
 
-// Foundry IQ (knowledge base) names. JulieAgent/Program.cs creates the knowledge
+// Foundry IQ (knowledge base) names. JulieDeployer/Program.cs creates the knowledge
 // source and the knowledge base with these same names: keep both in sync.
 var knowledgeContainerName = 'knowledge'
 var knowledgeBaseName = 'contoso-catalog-kb'
@@ -145,7 +145,7 @@ resource deploymentContainer 'Microsoft.Storage/storageAccounts/blobServices/con
   name: deploymentContainerName
 }
 
-// Product catalog that Foundry IQ indexes (JulieAgent/Program.cs uploads it)
+// Product catalog that Foundry IQ indexes (JulieDeployer/Program.cs uploads it)
 resource knowledgeContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = {
   parent: blobService
   name: knowledgeContainerName
@@ -334,7 +334,7 @@ resource embeddingDeployment 'Microsoft.CognitiveServices/accounts/deployments@2
 // 10. Foundry IQ (Azure AI Search): product-catalog knowledge for MarketingAgent
 // ============================================================================
 // The service only hosts the engine. The knowledge source and the knowledge base
-// are data-plane objects created by JulieAgent/Program.cs (like the Toolbox).
+// are data-plane objects created by JulieDeployer/Program.cs (like the Toolbox).
 // Entra ID authentication is enabled (aadOrApiKey) so no keys are needed.
 
 resource searchService 'Microsoft.Search/searchServices@2025-05-01' = {

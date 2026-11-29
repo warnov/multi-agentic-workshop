@@ -334,11 +334,11 @@ labs/foundry/
     │       ├── Models/
     │       └── ...
     ├── agents/
-    │   ├── AndersAgent/                   ← Console App: Anders Agent (kind: prompt + OpenAPI tool)
+    │   ├── AndersDeployer/                ← Console App: Anders Agent (kind: prompt + OpenAPI tool)
     │   │   └── ms-foundry/
     │   │       ├── Program.cs
     │   │       └── appsettings.json
-    │   ├── JulieAgent/                    ← Console App: deploys the agents + chat with Julie
+    │   ├── JulieDeployer/                 ← Console App: deploys the agents + chat with Julie
     │   │   ├── Program.cs                 ← Creates the Toolbox and the Foundry IQ knowledge base, creates SqlAgent/MarketingAgent, deploys Julie, grants RBAC
     │   │   ├── SqlAgent.cs                ← Sub-agent: generates T-SQL from natural language
     │   │   ├── MarketingAgent.cs           ← Sub-agent: generates messages with Web Search (Toolbox) and the product catalog (Foundry IQ)

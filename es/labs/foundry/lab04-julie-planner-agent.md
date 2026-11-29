@@ -243,7 +243,7 @@ La solución está ahora repartida en **dos proyectos**:
 
 ```text
 es/labs/foundry/code/agents/
-├── JulieAgent/            ← deployer + cliente de chat local (se ejecuta en tu máquina)
+├── JulieDeployer/         ← deployer + cliente de chat local (se ejecuta en tu máquina)
 │   ├── SqlAgent.cs             definición del agente de prompt que genera T-SQL
 │   ├── MarketingAgent.cs       definición del agente de prompt con dos herramientas MCP: Web Search (Toolbox) y el catálogo de productos (Foundry IQ)
 │   ├── Program.cs              crea el Toolbox y la base de conocimiento, crea los sub-agentes, despliega Julie, asigna RBAC, abre el chat
@@ -258,7 +258,7 @@ es/labs/foundry/code/agents/
 
 > 🔎 `JulieAgent.cs`, que contenía la definición del workflow en CSDL YAML, **ya no existe**. Su trabajo lo hace ahora `JulieHosted/Program.cs`.
 
-> ⚠️ `JulieHosted` es deliberadamente hermano de `JulieAgent`, no una subcarpeta. Si estuviera anidado, el `.csproj` padre absorbería sus fuentes y la compilación fallaría con `CS8802` (múltiples puntos de entrada).
+> ⚠️ `JulieHosted` es deliberadamente hermano de `JulieDeployer`, no una subcarpeta. Si estuviera anidado, el `.csproj` padre absorbería sus fuentes y la compilación fallaría con `CS8802` (múltiples puntos de entrada).
 
 ## ¿Qué tipo de agente es Julie ahora?
 
@@ -641,7 +641,7 @@ flowchart LR
     W -->|busca| WEB([Web])
 ```
 
-Paso a paso, tal como está implementado en [Program.cs](code/agents/JulieAgent/Program.cs) y [MarketingAgent.cs](code/agents/JulieAgent/MarketingAgent.cs):
+Paso a paso, tal como está implementado en [Program.cs](code/agents/JulieDeployer/Program.cs) y [MarketingAgent.cs](code/agents/JulieDeployer/MarketingAgent.cs):
 
 1. **`Program.cs`** crea (o reutiliza, si ya existe) una versión de Toolbox llamada `marketing-websearch-toolbox` que contiene un único `WebSearchToolboxTool` — sin conexión ni credenciales, igual que crear un agente.
 2. Calcula la URL del endpoint **consumer** del Toolbox a partir del endpoint del proyecto: `{foundryEndpoint}/toolboxes/marketing-websearch-toolbox/mcp?api-version=v1`.
@@ -715,9 +715,9 @@ Foundry IQ sigue la misma división que el resto del laboratorio: **la infraestr
 | Rol *Cognitive Services User* | Permite que la **identidad del servicio de búsqueda** llame al modelo de embeddings | `main.bicep` |
 | Rol *Search Index Data Reader* | Permite que la **identidad del proyecto Foundry** consulte la base de conocimiento | `main.bicep` |
 | Conexión del proyecto `foundryiq-kb-connection` | Tipo `RemoteTool`, autenticada con la identidad administrada del proyecto. Apunta al endpoint MCP de la base de conocimiento | `main.bicep` |
-| Blob `product-catalog.md` | El catálogo de productos, subido a `knowledge` | `JulieAgent/Program.cs` |
-| Knowledge source `contoso-catalog-ks` | Apunta al container; genera el data source, el skillset, el índice y el indexer | `JulieAgent/Program.cs` |
-| Knowledge base `contoso-catalog-kb` | Lo que consulta `MarketingAgent` | `JulieAgent/Program.cs` |
+| Blob `product-catalog.md` | El catálogo de productos, subido a `knowledge` | `JulieDeployer/Program.cs` |
+| Knowledge source `contoso-catalog-ks` | Apunta al container; genera el data source, el skillset, el índice y el indexer | `JulieDeployer/Program.cs` |
+| Knowledge base `contoso-catalog-kb` | Lo que consulta `MarketingAgent` | `JulieDeployer/Program.cs` |
 
 Los nombres del container, de la knowledge base y de la conexión aparecen tanto en `main.bicep` como en `Program.cs`. Si cambias uno, cambia el otro.
 
@@ -823,7 +823,7 @@ La recuperación de este laboratorio usa la cuota mensual gratuita de tokens de 
 
 ## ¿Qué hace exactamente Program.cs?
 
-`JulieAgent/Program.cs` no contiene lógica de negocio de campañas; su papel es operativo:
+`JulieDeployer/Program.cs` no contiene lógica de negocio de campañas; su papel es operativo:
 
 1. Cargar `appsettings.json`.
 2. Leer `db-structure.txt`.
@@ -932,7 +932,7 @@ az role assignment create \
 
 ### Paso 1: Configurar appsettings.json
 
-Abre `es/labs/foundry/code/agents/JulieAgent/appsettings.json` y reemplaza todos los valores `<suffix>` con los outputs del despliegue:
+Abre `es/labs/foundry/code/agents/JulieDeployer/appsettings.json` y reemplaza todos los valores `<suffix>` con los outputs del despliegue:
 
 ```json
 {
@@ -971,7 +971,7 @@ El deployer local requiere el [SDK de .NET 10](setup.md#prerrequisitos). Foundry
 Desde la terminal, en la raíz del repositorio:
 
 ```bash
-cd /workspaces/multi-agentic-workshop/es/labs/foundry/code/agents/JulieAgent
+cd /workspaces/multi-agentic-workshop/es/labs/foundry/code/agents/JulieDeployer
 dotnet run
 ```
 
@@ -1180,7 +1180,7 @@ El laboratorio se considera completado cuando:
 | El build remoto falla con `CS2001` | Se subió un `bin/` u `obj/` local | El deployer los borra; no los vuelvas a crear entre la compilación y la subida |
 | El build remoto falla con `MSB3030` | El proyecto referencia una subcarpeta que no se sube (por ejemplo `Properties/`) | Elimina los archivos sobrantes generados por `dotnet new web` |
 | `NU1605` package downgrade | `Azure.AI.Projects 2.1.0-beta.4` del quickstart | Usa `3.0.0-beta.2` en ambos proyectos |
-| `CS8802` múltiples puntos de entrada | `JulieHosted` anidado dentro de `JulieAgent` | Mantén `JulieHosted` como carpeta hermana |
+| `CS8802` múltiples puntos de entrada | `JulieHosted` anidado dentro de `JulieDeployer` | Mantén `JulieHosted` como carpeta hermana |
 | Julie no puede pasar de workflow a hosted | El `kind` de un agente es inmutable | Deja que el deployer borre y recree el objeto agente |
 
 ---
@@ -1215,7 +1215,7 @@ Lograr que MarketingAgent **siempre** genere mensajes de marketing basados en ev
 Una vez que tengas un prompt que funcione correctamente en el playground:
 
 1. Copia las instrucciones finales del playground.
-2. Abre el archivo `MarketingAgent.cs` en el proyecto `JulieAgent`.
+2. Abre el archivo `MarketingAgent.cs` en el proyecto `JulieDeployer`.
 3. Reemplaza el contenido de la propiedad `Instructions` con el prompt mejorado.
 4. Ejecuta `dotnet run` y sobreescribe MarketingAgent cuando se te pregunte.
 5. Verifica que el comportamiento es idéntico al que validaste en el playground.

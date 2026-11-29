@@ -162,7 +162,7 @@ El resultado debería contener estos mismos elementos (los nombres pueden variar
 
 > **Nota:** El `{suffix}` es un identificador único de 5 caracteres generado automáticamente a partir del número de tenant que suministraste. Esto garantiza que los nombres de los recursos no colisionen entre participantes.
 
-> **Nota:** El Toolbox de Web Search y la base de conocimiento de Foundry IQ que usa `MarketingAgent` no aparecen aquí: no son recursos ARM, se crean automáticamente al ejecutar `JulieAgent` (una llamada de data-plane, igual que crear un agente).
+> **Nota:** El Toolbox de Web Search y la base de conocimiento de Foundry IQ que usa `MarketingAgent` no aparecen aquí: no son recursos ARM, se crean automáticamente al ejecutar `JulieDeployer` (una llamada de data-plane, igual que crear un agente).
 
 ### Permisos RBAC para Microsoft Foundry
 
@@ -238,11 +238,11 @@ labs/foundry/
     │       ├── Models/
     │       └── ...
     ├── agents/
-    │   ├── AndersAgent/                   ← Console App: Agente Anders (kind: prompt + OpenAPI tool)
+    │   ├── AndersDeployer/                ← Console App: Agente Anders (kind: prompt + OpenAPI tool)
     │   │   └── ms-foundry/
     │   │       ├── Program.cs
     │   │       └── appsettings.json
-    │   ├── JulieAgent/                    ← Console App: despliega los agentes + chat con Julie
+    │   ├── JulieDeployer/                 ← Console App: despliega los agentes + chat con Julie
     │   │   ├── Program.cs                 ← Crea el Toolbox y la base de conocimiento de Foundry IQ, crea SqlAgent/MarketingAgent, despliega Julie, asigna RBAC
     │   │   ├── SqlAgent.cs                ← Sub-agente: genera T-SQL a partir de lenguaje natural
     │   │   ├── MarketingAgent.cs           ← Sub-agente: genera mensajes con Web Search (Toolbox) y el catálogo de productos (Foundry IQ)

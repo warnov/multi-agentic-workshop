@@ -9,9 +9,9 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FxContosoRetail", "api\FxCo
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "agents", "agents", "{474C3F07-706C-8D94-B480-2BD31A190844}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AndersAgent", "agents\AndersAgent\ms-foundry\AndersAgent.csproj", "{C362FF6D-F7A7-6E72-D84A-6AF53C3A2A66}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AndersDeployer", "agents\AndersDeployer\ms-foundry\AndersDeployer.csproj", "{C362FF6D-F7A7-6E72-D84A-6AF53C3A2A66}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JulieAgent", "agents\JulieAgent\JulieAgent.csproj", "{A1B2C3D4-1111-2222-3333-444455556666}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JulieDeployer", "agents\JulieDeployer\JulieDeployer.csproj", "{A1B2C3D4-1111-2222-3333-444455556666}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "hosted", "agents\JulieHosted\hosted.csproj", "{873DB1C8-C068-46E8-AC54-F124FDC0631F}"
 EndProject

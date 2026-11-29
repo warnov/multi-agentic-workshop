@@ -243,7 +243,7 @@ A solução agora está dividida em **dois projetos**:
 
 ```text
 pt/labs/foundry/code/agents/
-├── JulieAgent/            ← deployer + cliente de chat local (executa na sua máquina)
+├── JulieDeployer/         ← deployer + cliente de chat local (executa na sua máquina)
 │   ├── SqlAgent.cs             definição do agente de prompt que gera T-SQL
 │   ├── MarketingAgent.cs       definição do agente de prompt com duas ferramentas MCP: Web Search (Toolbox) e o catálogo de produtos (Foundry IQ)
 │   ├── Program.cs              cria o Toolbox e a base de conhecimento, cria os subagentes, implanta a Julie, concede RBAC, abre o chat
@@ -258,7 +258,7 @@ pt/labs/foundry/code/agents/
 
 > 🔎 O `JulieAgent.cs`, que continha a definição do workflow em CSDL YAML, **não existe mais**. O trabalho dele agora é feito pelo `JulieHosted/Program.cs`.
 
-> ⚠️ O `JulieHosted` é deliberadamente irmão do `JulieAgent`, não uma subpasta. Se estivesse aninhado, o `.csproj` pai absorveria as suas fontes e a compilação falharia com `CS8802` (múltiplos pontos de entrada).
+> ⚠️ O `JulieHosted` é deliberadamente irmão do `JulieDeployer`, não uma subpasta. Se estivesse aninhado, o `.csproj` pai absorveria as suas fontes e a compilação falharia com `CS8802` (múltiplos pontos de entrada).
 
 ## Que tipo de agente a Julie é agora?
 
@@ -645,7 +645,7 @@ flowchart LR
     W -->|busca| WEB([Web])
 ```
 
-Passo a passo, tal como está implementado em [Program.cs](code/agents/JulieAgent/Program.cs) e [MarketingAgent.cs](code/agents/JulieAgent/MarketingAgent.cs):
+Passo a passo, tal como está implementado em [Program.cs](code/agents/JulieDeployer/Program.cs) e [MarketingAgent.cs](code/agents/JulieDeployer/MarketingAgent.cs):
 
 1. **`Program.cs`** cria (ou reutiliza, se já existir) uma versão de Toolbox chamada `marketing-websearch-toolbox` que contém um único `WebSearchToolboxTool` — sem conexão nem credenciais, assim como criar um agente.
 2. Calcula a URL do endpoint **consumer** do Toolbox a partir do endpoint do projeto: `{foundryEndpoint}/toolboxes/marketing-websearch-toolbox/mcp?api-version=v1`.
@@ -719,9 +719,9 @@ O Foundry IQ segue a mesma divisão do restante do laboratório: **a infraestrut
 | Função *Cognitive Services User* | Permite que a **identidade do serviço de busca** chame o modelo de embeddings | `main.bicep` |
 | Função *Search Index Data Reader* | Permite que a **identidade do projeto Foundry** consulte a knowledge base | `main.bicep` |
 | Conexão do projeto `foundryiq-kb-connection` | Tipo `RemoteTool`, autenticada com a managed identity do projeto. Aponta para o endpoint MCP da knowledge base | `main.bicep` |
-| Blob `product-catalog.md` | O catálogo de produtos, enviado ao `knowledge` | `JulieAgent/Program.cs` |
-| Knowledge source `contoso-catalog-ks` | Aponta para o container; gera o data source, o skillset, o índice e o indexer | `JulieAgent/Program.cs` |
-| Knowledge base `contoso-catalog-kb` | O que o `MarketingAgent` consulta | `JulieAgent/Program.cs` |
+| Blob `product-catalog.md` | O catálogo de produtos, enviado ao `knowledge` | `JulieDeployer/Program.cs` |
+| Knowledge source `contoso-catalog-ks` | Aponta para o container; gera o data source, o skillset, o índice e o indexer | `JulieDeployer/Program.cs` |
+| Knowledge base `contoso-catalog-kb` | O que o `MarketingAgent` consulta | `JulieDeployer/Program.cs` |
 
 Os nomes do container, da knowledge base e da conexão aparecem tanto no `main.bicep` quanto no `Program.cs`. Se mudar um, mude o outro.
 
@@ -827,7 +827,7 @@ A recuperação deste laboratório usa a franquia mensal gratuita de tokens do a
 
 ## O que o Program.cs faz exatamente?
 
-O `JulieAgent/Program.cs` não contém lógica de negócio de campanhas; o seu papel é operacional:
+O `JulieDeployer/Program.cs` não contém lógica de negócio de campanhas; o seu papel é operacional:
 
 1. Carregar o `appsettings.json`.
 2. Ler o `db-structure.txt`.
@@ -936,7 +936,7 @@ az role assignment create \
 
 ### Passo 1: Configurar appsettings.json
 
-Abra `pt/labs/foundry/code/agents/JulieAgent/appsettings.json` e substitua todos os valores `<suffix>` pelos outputs da implantação:
+Abra `pt/labs/foundry/code/agents/JulieDeployer/appsettings.json` e substitua todos os valores `<suffix>` pelos outputs da implantação:
 
 ```json
 {
@@ -975,7 +975,7 @@ O deployer local requer o [SDK do .NET 10](setup.md#pré-requisitos). O Foundry 
 No terminal, a partir da raiz do repositório:
 
 ```bash
-cd /workspaces/multi-agentic-workshop/pt/labs/foundry/code/agents/JulieAgent
+cd /workspaces/multi-agentic-workshop/pt/labs/foundry/code/agents/JulieDeployer
 dotnet run
 ```
 
@@ -1183,7 +1183,7 @@ O laboratório é considerado completo quando:
 | O build remoto falha com `CS2001` | Um `bin/` ou `obj/` local foi enviado | O deployer os apaga; não os recrie entre a compilação e o envio |
 | O build remoto falha com `MSB3030` | O projeto referencia uma subpasta que não é enviada (por exemplo `Properties/`) | Remova os arquivos remanescentes gerados por `dotnet new web` |
 | `NU1605` package downgrade | `Azure.AI.Projects 2.1.0-beta.4` do quickstart | Use `3.0.0-beta.2` nos dois projetos |
-| `CS8802` múltiplos pontos de entrada | `JulieHosted` aninhado dentro de `JulieAgent` | Mantenha o `JulieHosted` como pasta irmã |
+| `CS8802` múltiplos pontos de entrada | `JulieHosted` aninhado dentro de `JulieDeployer` | Mantenha o `JulieHosted` como pasta irmã |
 | A Julie não consegue mudar de workflow para hosted | O `kind` de um agente é imutável | Deixe o deployer apagar e recriar o objeto agente |
 
 ---
@@ -1218,7 +1218,7 @@ Fazer com que o MarketingAgent **sempre** gere mensagens de marketing baseadas e
 Assim que você tiver um prompt que funcione corretamente no playground:
 
 1. Copie as instruções finais do playground.
-2. Abra o arquivo `MarketingAgent.cs` no projeto `JulieAgent`.
+2. Abra o arquivo `MarketingAgent.cs` no projeto `JulieDeployer`.
 3. Substitua o conteúdo da propriedade `Instructions` pelo prompt melhorado.
 4. Execute `dotnet run` e sobrescreva o MarketingAgent quando for perguntado.
 5. Verifique que o comportamento é idêntico ao que você validou no playground.

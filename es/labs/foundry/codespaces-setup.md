@@ -246,7 +246,7 @@ Al finalizar, anota estos valores de la salida del script:
 #### Anders (Lab 3)
 
 En el panel de archivos del Codespace, abre:
-`es/labs/foundry/code/agents/AndersAgent/ms-foundry/appsettings.json`
+`es/labs/foundry/code/agents/AndersDeployer/ms-foundry/appsettings.json`
 
 Reemplaza los valores `<suffix>` con el sufijo que obtuviste en el paso anterior:
 
@@ -266,7 +266,7 @@ Reemplaza los valores `<suffix>` con el sufijo que obtuviste en el paso anterior
 
 #### Julie (Lab 4)
 
-Abre `es/labs/foundry/code/agents/JulieAgent/appsettings.json` y completa todos los valores usando los outputs del despliegue anotados en el Paso 8.
+Abre `es/labs/foundry/code/agents/JulieDeployer/appsettings.json` y completa todos los valores usando los outputs del despliegue anotados en el Paso 8.
 
 ---
 
@@ -310,7 +310,7 @@ El resultado debe incluir estos recursos:
 | Foundry Project     | `aip-contosoretail-{suffix}`    | Proyecto de trabajo en Foundry |
 | Servicio de búsqueda (Foundry IQ) | `srch-contosoretail-{suffix}` | Sirve el catálogo de productos a `MarketingAgent` (Lab 4) |
 
-> **Nota:** El Toolbox de Web Search y la base de conocimiento de Foundry IQ que usa `MarketingAgent` no aparecen aquí: no son recursos ARM, se crean automáticamente al ejecutar `JulieAgent` (llamada de data-plane, igual que la creación de agentes).
+> **Nota:** El Toolbox de Web Search y la base de conocimiento de Foundry IQ que usa `MarketingAgent` no aparecen aquí: no son recursos ARM, se crean automáticamente al ejecutar `JulieDeployer` (llamada de data-plane, igual que la creación de agentes).
 
 > **Nota:** El `{suffix}` es un identificador único de 5 caracteres generado automáticamente a partir del número de tenant que suministraste. Esto garantiza que los nombres de recursos no colisionen entre participantes.
 
@@ -368,11 +368,11 @@ labs/foundry/
     │       ├── Models/
     │       └── ...
     ├── agents/
-    │   ├── AndersAgent/                   ← Console App: Agente Anders (kind: prompt + OpenAPI tool)
+    │   ├── AndersDeployer/                ← Console App: Agente Anders (kind: prompt + OpenAPI tool)
     │   │   └── ms-foundry/
     │   │       ├── Program.cs
     │   │       └── appsettings.json
-    │   ├── JulieAgent/                    ← Console App: despliega los agentes + chat con Julie
+    │   ├── JulieDeployer/                 ← Console App: despliega los agentes + chat con Julie
     │   │   ├── Program.cs                 ← Crea el Toolbox y la base de conocimiento de Foundry IQ, crea SqlAgent/MarketingAgent, despliega Julie, asigna RBAC
     │   │   ├── SqlAgent.cs                ← Sub-agente: genera T-SQL a partir de lenguaje natural
     │   │   ├── MarketingAgent.cs          ← Sub-agente: genera mensajes con Web Search (Toolbox) y el catálogo de productos (Foundry IQ)

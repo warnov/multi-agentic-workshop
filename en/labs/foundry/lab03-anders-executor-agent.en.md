@@ -302,7 +302,7 @@ From the Swagger UI interface you can explore the endpoints and test them intera
 
 ## 3.4 — The Anders agent
 
-The Anders agent implementation lives under `en/labs/foundry/code/agents/AndersAgent/ms-foundry/` and is built on these packages:
+The Anders agent implementation lives under `en/labs/foundry/code/agents/AndersDeployer/ms-foundry/` and is built on these packages:
 
 | Package | Role |
 |---------|------|
@@ -316,7 +316,7 @@ The programming model uses **named and versioned agents**, **conversations**, an
 
 ### Understanding the code
 
-Open the file `en/labs/foundry/code/agents/AndersAgent/ms-foundry/Program.cs` and note that it is organized into **3 phases**:
+Open the file `en/labs/foundry/code/agents/AndersDeployer/ms-foundry/Program.cs` and note that it is organized into **3 phases**:
 
 #### Phase 1 — Download the OpenAPI specification
 
@@ -435,7 +435,7 @@ When the user types `exit`, the chat loop ends. The agent **persists** in Foundr
 
 ### Step 1: Configure `appsettings.json`
 
-Open the file `en/labs/foundry/code/agents/AndersAgent/ms-foundry/appsettings.json` and replace the values with those from your environment:
+Open the file `en/labs/foundry/code/agents/AndersDeployer/ms-foundry/appsettings.json` and replace the values with those from your environment:
 
 ```json
 {
@@ -453,7 +453,7 @@ Open the file `en/labs/foundry/code/agents/AndersAgent/ms-foundry/appsettings.js
 ### Step 2: Build and run
 
 ```bash
-cd /workspaces/multi-agentic-workshop/en/labs/foundry/code/agents/AndersAgent/ms-foundry
+cd /workspaces/multi-agentic-workshop/en/labs/foundry/code/agents/AndersDeployer/ms-foundry
 dotnet build
 ```
 

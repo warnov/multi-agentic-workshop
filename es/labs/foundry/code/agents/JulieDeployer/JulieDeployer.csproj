@@ -5,16 +5,16 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <RootNamespace>JulieAgent</RootNamespace>
+    <RootNamespace>JulieDeployer</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- SDK novo do Microsoft Foundry - usa Azure.AI.Projects + OpenAI Responses API -->
-    <!-- As APIs de implantação a partir do código-fonte para agentes hospedados só existem na linha prerelease. -->
+    <!-- SDK nuevo de Microsoft Foundry - usa Azure.AI.Projects + OpenAI Responses API -->
+    <!-- Las APIs de despliegue desde código fuente para agentes hospedados solo están en la línea prerelease. -->
     <PackageReference Include="Azure.AI.Projects" Version="3.0.0-beta.2" />
     <PackageReference Include="Azure.AI.Projects.Agents" Version="3.0.0-beta.2" />
     <PackageReference Include="Azure.AI.Extensions.OpenAI" Version="3.0.0-beta.2" />
-    <!-- Azure.Identity é omitido de propósito: Azure.Core 1.53 já inclui seus tipos de credencial. -->
+    <!-- Azure.Identity se omite a propósito: Azure.Core 1.53 ya incluye sus tipos de credencial. -->
     <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="10.0.3" />
   </ItemGroup>
 

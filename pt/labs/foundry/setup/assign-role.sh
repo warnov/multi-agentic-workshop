@@ -7,7 +7,7 @@ export MSYS_NO_PATHCONV=1
 # Atribui ao seu usuario as funcoes necessarias para criar e executar os agentes no Foundry:
 #   - Cognitive Services User (recurso de AI Services): criar e executar agentes.
 #   - Search Service Contributor + Search Index Data Contributor, e
-#     Storage Blob Data Contributor (grupo de recursos): permitem que o JulieAgent crie a
+#     Storage Blob Data Contributor (grupo de recursos): permitem que o JulieDeployer crie a
 #     base de conhecimento do Foundry IQ e envie o catalogo de produtos (Lab 4).
 
 # 0. Garantir que ha uma assinatura ativa (evita o erro MissingSubscription)

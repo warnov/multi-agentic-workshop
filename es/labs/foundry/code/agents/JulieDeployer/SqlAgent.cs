@@ -7,7 +7,7 @@
 //  que cumpla con los criterios.
 // =====================================================================
 
-namespace JulieAgent;
+namespace JulieDeployer;
 
 using Azure.AI.Projects.Agents;
 using System.Text.Json;

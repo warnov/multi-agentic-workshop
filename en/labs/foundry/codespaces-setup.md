@@ -249,7 +249,7 @@ When finished, note these values from the script output:
 #### Anders (Lab 3)
 
 In the Codespace file panel, open:
-`en/labs/foundry/code/agents/AndersAgent/ms-foundry/appsettings.json`
+`en/labs/foundry/code/agents/AndersDeployer/ms-foundry/appsettings.json`
 
 Replace the `<suffix>` values with the suffix you obtained in the previous step:
 
@@ -263,7 +263,7 @@ Replace the `<suffix>` values with the suffix you obtained in the previous step:
 
 #### Julie (Lab 4)
 
-Open `en/labs/foundry/code/agents/JulieAgent/appsettings.json` and fill in all values using the deployment outputs noted in Step 8.
+Open `en/labs/foundry/code/agents/JulieDeployer/appsettings.json` and fill in all values using the deployment outputs noted in Step 8.
 
 ---
 
@@ -307,7 +307,7 @@ The result should include these resources:
 | Foundry Project     | `aip-contosoretail-{suffix}`    | Working project in Foundry |
 | Search service (Foundry IQ) | `srch-contosoretail-{suffix}` | Serves the product catalog to `MarketingAgent` (Lab 4) |
 
-> **Note:** The Web Search Toolbox and the Foundry IQ knowledge base used by `MarketingAgent` don't appear here: they aren't ARM resources, they are created automatically when `JulieAgent` runs (a data-plane call, same as agent creation).
+> **Note:** The Web Search Toolbox and the Foundry IQ knowledge base used by `MarketingAgent` don't appear here: they aren't ARM resources, they are created automatically when `JulieDeployer` runs (a data-plane call, same as agent creation).
 
 > **Note:** The `{suffix}` is a unique 5-character identifier generated automatically from your subscription ID. This ensures that resource names don't collide between participants.
 
@@ -362,11 +362,11 @@ labs/foundry/
     │       ├── Models/
     │       └── ...
     ├── agents/
-    │   ├── AndersAgent/                   ← Console App: Anders Agent (kind: prompt + OpenAPI tool)
+    │   ├── AndersDeployer/                ← Console App: Anders Agent (kind: prompt + OpenAPI tool)
     │   │   └── ms-foundry/
     │   │       ├── Program.cs
     │   │       └── appsettings.json
-    │   ├── JulieAgent/                    ← Console App: deploys the agents + chat with Julie
+    │   ├── JulieDeployer/                 ← Console App: deploys the agents + chat with Julie
     │   │   ├── Program.cs                 ← Creates the Toolbox and the Foundry IQ knowledge base, creates SqlAgent/MarketingAgent, deploys Julie, grants RBAC
     │   │   ├── SqlAgent.cs                ← Sub-agent: generates T-SQL from natural language
     │   │   ├── MarketingAgent.cs          ← Sub-agent: generates messages with Web Search (Toolbox) and the product catalog (Foundry IQ)

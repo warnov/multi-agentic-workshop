@@ -9,7 +9,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using OpenAI.Responses;
-using JulieAgent;
+using JulieDeployer;
 
 #pragma warning disable AAIP001 // Azure.AI.Projects.Agents: Toolbox é uma API de pré-visualização
 #pragma warning disable OPENAI001 // API de pré-visualização da OpenAI
@@ -67,7 +67,7 @@ if (!File.Exists(dbStructurePath))
 {
     throw new FileNotFoundException(
         "O arquivo db-structure.txt não foi encontrado. " +
-        "Verifique se ele existe na pasta raiz do projeto JulieAgent.");
+        "Verifique se ele existe na pasta raiz do projeto JulieDeployer.");
 }
 var dbStructure = File.ReadAllText(dbStructurePath);
 Console.WriteLine($"[Config] Estrutura do banco carregada ({dbStructure.Length} caracteres)");
@@ -266,7 +266,7 @@ async Task EnsureKnowledgeBaseAsync()
     if (!File.Exists(catalogPath))
         catalogPath = Path.Combine(Directory.GetCurrentDirectory(), "product-catalog.md");
     if (!File.Exists(catalogPath))
-        throw new FileNotFoundException("O arquivo product-catalog.md não foi encontrado. Verifique se ele existe na pasta raiz do projeto JulieAgent.");
+        throw new FileNotFoundException("O arquivo product-catalog.md não foi encontrado. Verifique se ele existe na pasta raiz do projeto JulieDeployer.");
 
     var catalogBytes = await File.ReadAllBytesAsync(catalogPath);
     Console.WriteLine($"[Foundry IQ] Enviando '{catalogBlobName}' ({catalogBytes.Length} bytes) para {storageAccountName}/{knowledgeContainerName}...");

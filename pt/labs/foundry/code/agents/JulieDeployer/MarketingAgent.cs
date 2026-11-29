@@ -12,7 +12,7 @@
 //  recomenda produtos do catálogo.
 // =====================================================================
 
-namespace JulieAgent;
+namespace JulieDeployer;
 
 using Azure.AI.Projects.Agents;
 using OpenAI.Responses;

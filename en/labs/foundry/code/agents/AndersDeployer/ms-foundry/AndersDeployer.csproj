@@ -5,7 +5,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <RootNamespace>AndersAgent.MsFoundry</RootNamespace>
+    <RootNamespace>AndersDeployer.MsFoundry</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
