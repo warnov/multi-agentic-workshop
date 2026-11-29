@@ -72,7 +72,7 @@ Participants should have:
 | Git | Get the repository |
 | Azure CLI 2.60+ | Deploy Azure resources and manage identity |
 | An Azure subscription | Host the Container App and supporting resources |
-| An Azure OpenAI or Azure AI Foundry deployment | Provide the model endpoint and deployment name |
+| An Azure OpenAI or Microsoft Foundry deployment | Provide the model endpoint and deployment name |
 | Entra ID app registration | Required for authenticated A2A calls and Agent 365 onboarding |
 | Microsoft Copilot Studio access | Required for Lab 6 |
 

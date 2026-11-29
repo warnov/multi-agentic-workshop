@@ -10,7 +10,7 @@ endpoint with **Microsoft Copilot Studio**.
 | --- | --- |
 | Azure subscription | Contributor + User Access Administrator (for role assignments) |
 | [Azure CLI](https://aka.ms/azure-cli) 2.60+ | `az login` before deploying |
-| Azure OpenAI / Azure AI Foundry deployment | Endpoint + deployment (model) name |
+| Azure OpenAI / Microsoft Foundry deployment | Endpoint + deployment (model) name |
 | Docker (optional) | Only needed for local image builds; `deploy.sh` uses ACR build tasks |
 | Entra ID app registration | Required for Agent 365 and authenticated A2A calls |
 

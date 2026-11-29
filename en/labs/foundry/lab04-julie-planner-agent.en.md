@@ -947,7 +947,7 @@ Open `en/labs/foundry/code/agents/JulieAgent/appsettings.json` and replace all `
 }
 ```
 
-All these values are obtained from the deployment script output (or from the portal → AI Foundry resource → **Project settings** → **Overview**). `SubscriptionId` and `ResourceGroupName` are used to grant Julie the **Foundry User** role on the project and to tell Foundry IQ which storage account holds the catalog; they are unrelated to `MarketingAgent`'s Web Search tool, which needs no connection or credentials. `SearchEndpoint` and `StorageAccountName` are the two values for Foundry IQ: the deployment script prints them as **Search Endpoint** and **Storage Account**.
+All these values are obtained from the deployment script output (or from the portal → Foundry resource → **Project settings** → **Overview**). `SubscriptionId` and `ResourceGroupName` are used to grant Julie the **Foundry User** role on the project and to tell Foundry IQ which storage account holds the catalog; they are unrelated to `MarketingAgent`'s Web Search tool, which needs no connection or credentials. `SearchEndpoint` and `StorageAccountName` are the two values for Foundry IQ: the deployment script prints them as **Search Endpoint** and **Storage Account**.
 
 ### Step 2: Ensure Fabric permissions are configured
 
@@ -1140,7 +1140,7 @@ With `JULIE_DATA_MODE=real` the same situation fails instead, with status `Faile
 
 The lab is considered complete when:
 
-- [ ] `SqlAgent`, `MarketingAgent` and `Julie` appear in the Foundry portal (AI Foundry → your project → **Agents**).
+- [ ] `SqlAgent`, `MarketingAgent` and `Julie` appear in the Foundry portal (Microsoft Foundry → your project → **Agents**).
 - [ ] `Julie` is listed as a **hosted** agent with an `active` version.
 - [ ] Julie's identity holds the `Foundry User` role on the project.
 - [ ] The agent logs show the DOT graph printed at startup, with the two nodes.
@@ -1199,7 +1199,7 @@ Ensure that MarketingAgent **always** generates marketing messages based on curr
 
 #### Part A — Iterate the prompt in the Playground
 
-1. Open the **Azure AI Foundry** portal at [https://ai.azure.com](https://ai.azure.com).
+1. Open the **Microsoft Foundry** portal at [https://ai.azure.com](https://ai.azure.com).
 2. Navigate to your project and open the **Agents** section.
 3. Locate the **MarketingAgent** agent and open it.
 4. In the **Instructions** panel, modify the prompt to solve the outdated events problem.
@@ -1231,15 +1231,15 @@ Once you have a prompt that works correctly in the playground:
 
 #### Context
 
-Azure AI Foundry offers a visual **no-code/low-code** experience for creating agents directly from the portal. In addition to Web Search (which we already use in `MarketingAgent`), Foundry offers other integrated tools. In this challenge you will use **Code Interpreter** — a tool that allows the agent to write and execute Python code to analyze data, perform calculations, and generate charts.
+Microsoft Foundry offers a visual **no-code/low-code** experience for creating agents directly from the portal. In addition to Web Search (which we already use in `MarketingAgent`), Foundry offers other integrated tools. In this challenge you will use **Code Interpreter** — a tool that allows the agent to write and execute Python code to analyze data, perform calculations, and generate charts.
 
 #### Objective
 
-Create an agent called **"SalesAnalyst"** from the Azure AI Foundry visual interface that analyzes Contoso Retail sales data and generates visualizations.
+Create an agent called **"SalesAnalyst"** from the Microsoft Foundry visual interface that analyzes Contoso Retail sales data and generates visualizations.
 
 #### Steps
 
-1. Open the **Azure AI Foundry** portal at [https://ai.azure.com](https://ai.azure.com).
+1. Open the **Microsoft Foundry** portal at [https://ai.azure.com](https://ai.azure.com).
 2. Navigate to your project (`aip-contosoretail-<suffix>`).
 3. In the side menu, go to **Agents**.
 4. Click **+ New Agent**.

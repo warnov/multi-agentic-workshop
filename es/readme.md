@@ -113,7 +113,7 @@ El workshop está dividido en laboratorios independientes pero conectados, organ
 - [Lab 1 – Setup del ambiente: capacidad de Fabric, workspace y base de datos Azure SQL](./labs/fabric/lab01-data-setup.md)
 - [Lab 2 – Agente Mark: Data Agent sobre la base de datos de retail](./labs/fabric/lab02-mark-facts-agent.md)
 
-### 2. Laboratorios de Azure AI Foundry
+### 2. Laboratorios de Microsoft Foundry
 
 - [Setup de infraestructura de Foundry](./labs/foundry/codespaces-setup.md)
 - [Lab 3 – Agente Anders: soporte OpenAPI, despliegue de Function App y ejecución del agente executor](./labs/foundry/lab03-anders-executor-agent.md)

@@ -22,7 +22,7 @@ Create an agent-based application using the **Microsoft Agent Framework** for **
 
 - Use the Microsoft Agent Framework Python SDK (`agent-framework` package) to define the agent, its instructions, tools/functions, and model configuration.
 - Structure the project with a clear entry point (e.g., `main.py` or `app.py`) and a dedicated module for the agent definition (e.g., `agent/agent.py`).
-- Include configuration for the model/connection (e.g., Azure OpenAI or Azure AI Foundry) via environment variables, with a `.env.sample` file documenting required settings (endpoint, deployment/model name, credentials, API version).
+- Include configuration for the model/connection (e.g., Azure OpenAI or Microsoft Foundry) via environment variables, with a `.env.sample` file documenting required settings (endpoint, deployment/model name, credentials, API version).
 - Add at least one example tool/function the agent can call, to demonstrate extensibility.
 - Include a `requirements.txt` (or `pyproject.toml`) pinning the Agent Framework and any other dependencies.
 

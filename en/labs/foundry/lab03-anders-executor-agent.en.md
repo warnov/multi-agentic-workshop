@@ -28,7 +28,7 @@
     - [Phase 3 — Interactive chat with the Responses API](#phase-3--interactive-chat-with-the-responses-api)
   - [Step 1: Configure `appsettings.json`](#step-1-configure-appsettingsjson)
   - [Step 2: Build and run](#step-2-build-and-run)
-  - [Step 3: Inspect the agent in Azure AI Foundry](#step-3-inspect-the-agent-in-azure-ai-foundry)
+  - [Step 3: Inspect the agent in Microsoft Foundry](#step-3-inspect-the-agent-in-microsoft-foundry)
   - [Step 4: Test the agent](#step-4-test-the-agent)
 - [Troubleshooting](#troubleshooting)
   - [Storage Account blocked by policy (error 503)](#storage-account-blocked-by-policy-error-503)
@@ -72,7 +72,7 @@ For Anders to interact with the Contoso Retail API, we will define an **OpenAPI 
 #### Azure infrastructure
 
 - Have completed the **infrastructure setup** described in [Foundry Setup](codespaces-setup.md)
-- Have noted **all values generated during the infrastructure deployment** (resource names, URLs, suffix, AI Foundry endpoint, etc.)
+- Have noted **all values generated during the infrastructure deployment** (resource names, URLs, suffix, Foundry project endpoint, etc.)
 - Have identified these 2 Fabric Warehouse values (used in the updated setup):
     - `FabricWarehouseSqlEndpoint`
     - `FabricWarehouseDatabase`
@@ -138,7 +138,7 @@ If it builds without errors, you can move on to the redeployment in step 3.2.
 > [!IMPORTANT]
 > **About endpoint authentication**
 >
-> In this workshop we use `AuthorizationLevel.Anonymous` to simplify the configuration and allow Azure AI Foundry to invoke the Function App directly as an OpenAPI Tool without having to manage secrets or configure additional authentication.
+> In this workshop we use `AuthorizationLevel.Anonymous` to simplify the configuration and allow Microsoft Foundry to invoke the Function App directly as an OpenAPI Tool without having to manage secrets or configure additional authentication.
 >
 > **In a production environment, this is not recommended.** The correct practice is to protect the Function App with **Azure Entra ID (Easy Auth)** and have Foundry authenticate using **Managed Identity**. The flow would be:
 >
@@ -439,14 +439,14 @@ Open the file `en/labs/foundry/code/agents/AndersAgent/ms-foundry/appsettings.js
 
 ```json
 {
-  "FoundryProjectEndpoint": "<YOUR-AI-FOUNDRY-PROJECT-ENDPOINT>",
+  "FoundryProjectEndpoint": "<YOUR-FOUNDRY-PROJECT-ENDPOINT>",
   "ModelDeploymentName": "gpt-deployment",
   "FunctionAppBaseUrl": "https://func-contosoretail-<suffix>.azurewebsites.net/api"
 }
 ```
 
 > **Where do I find these values?**
-> - **FoundryProjectEndpoint**: The `AI Foundry Endpoint` from the deployment output.
+> - **FoundryProjectEndpoint**: The `Foundry Project Endpoint` from the deployment output.
 > - **ModelDeploymentName**: `gpt-deployment` (name of the deployment created by the Bicep).
 > - **FunctionAppBaseUrl**: The URL of your Function App + `/api`.
 
@@ -465,11 +465,11 @@ dotnet run
 
 You will see in the console that the agent checks whether a version already exists in Foundry. If it finds one, it will ask whether you want to keep it or overwrite it. If it does not exist, a new agent is created automatically.
 
-### Step 3: Inspect the agent in Azure AI Foundry
+### Step 3: Inspect the agent in Microsoft Foundry
 
 **Before interacting with Anders**, go to the portal to inspect what was created:
 
-1. Open [Azure AI Foundry](https://ai.azure.com) and navigate to your project
+1. Open [Microsoft Foundry](https://ai.azure.com) and navigate to your project
 2. Ensure to be in the New Foundry Experience (Top Bar Toggle)
 3. In the side menu, select **Agents**
 4. Find the **"Anders"** agent and click it

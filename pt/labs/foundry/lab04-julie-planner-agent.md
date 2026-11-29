@@ -951,7 +951,7 @@ Abra `pt/labs/foundry/code/agents/JulieAgent/appsettings.json` e substitua todos
 }
 ```
 
-Todos esses valores são obtidos da saída do script de implantação (ou do portal → recurso de AI Foundry → **Project settings** → **Overview**). `SubscriptionId` e `ResourceGroupName` são usados para conceder à Julie o papel **Foundry User** sobre o projeto e para dizer ao Foundry IQ qual storage account guarda o catálogo; não têm relação com a ferramenta de Web Search do `MarketingAgent`, que não precisa de nenhuma conexão nem credencial. `SearchEndpoint` e `StorageAccountName` são os dois valores do Foundry IQ: o script de implantação os imprime como **Search Endpoint** e **Storage Account**.
+Todos esses valores são obtidos da saída do script de implantação (ou do portal → recurso de Foundry → **Project settings** → **Overview**). `SubscriptionId` e `ResourceGroupName` são usados para conceder à Julie o papel **Foundry User** sobre o projeto e para dizer ao Foundry IQ qual storage account guarda o catálogo; não têm relação com a ferramenta de Web Search do `MarketingAgent`, que não precisa de nenhuma conexão nem credencial. `SearchEndpoint` e `StorageAccountName` são os dois valores do Foundry IQ: o script de implantação os imprime como **Search Endpoint** e **Storage Account**.
 
 ### Passo 2: Garantir que as permissões do Fabric estão configuradas
 
@@ -1144,7 +1144,7 @@ Com `JULIE_DATA_MODE=real` a mesma situação falha em vez de continuar, com sta
 
 O laboratório é considerado completo quando:
 
-- [ ] `SqlAgent`, `MarketingAgent` e `Julie` aparecem no portal do Foundry (AI Foundry → seu projeto → **Agents**).
+- [ ] `SqlAgent`, `MarketingAgent` e `Julie` aparecem no portal do Foundry (Microsoft Foundry → seu projeto → **Agents**).
 - [ ] A `Julie` aparece como agente **hosted** com uma versão `active`.
 - [ ] A identidade da Julie possui a função `Foundry User` no projeto.
 - [ ] Os logs do agente mostram o grafo DOT impresso na inicialização, com os dois nós.
@@ -1202,7 +1202,7 @@ Fazer com que o MarketingAgent **sempre** gere mensagens de marketing baseadas e
 
 #### Parte A — Iterar o prompt no Playground
 
-1. Abra o portal do **Azure AI Foundry** em [https://ai.azure.com](https://ai.azure.com).
+1. Abra o portal do **Microsoft Foundry** em [https://ai.azure.com](https://ai.azure.com).
 2. Navegue até o seu projeto e abra a seção **Agents**.
 3. Localize o agente **MarketingAgent** e abra-o.
 4. No painel **Instructions**, modifique o prompt para resolver o problema dos eventos desatualizados.
@@ -1234,15 +1234,15 @@ Assim que você tiver um prompt que funcione corretamente no playground:
 
 #### Contexto
 
-O Azure AI Foundry oferece uma experiência visual **no-code/low-code** para criar agentes diretamente do portal. Além do Web Search (que já usamos no `MarketingAgent`), o Foundry oferece outras ferramentas integradas. Neste challenge você vai usar o **Code Interpreter** — uma ferramenta que permite ao agente escrever e executar código Python para analisar dados, fazer cálculos e gerar gráficos.
+O Microsoft Foundry oferece uma experiência visual **no-code/low-code** para criar agentes diretamente do portal. Além do Web Search (que já usamos no `MarketingAgent`), o Foundry oferece outras ferramentas integradas. Neste challenge você vai usar o **Code Interpreter** — uma ferramenta que permite ao agente escrever e executar código Python para analisar dados, fazer cálculos e gerar gráficos.
 
 #### Objetivo
 
-Criar um agente chamado **"SalesAnalyst"** a partir da interface visual do Azure AI Foundry que analise dados de vendas da Contoso Retail e gere visualizações.
+Criar um agente chamado **"SalesAnalyst"** a partir da interface visual do Microsoft Foundry que analise dados de vendas da Contoso Retail e gere visualizações.
 
 #### Passos
 
-1. Abra o portal do **Azure AI Foundry** em [https://ai.azure.com](https://ai.azure.com).
+1. Abra o portal do **Microsoft Foundry** em [https://ai.azure.com](https://ai.azure.com).
 2. Navegue até o seu projeto (`aip-contosoretail-<suffix>`).
 3. No menu lateral, vá em **Agents**.
 4. Clique em **+ New Agent**.

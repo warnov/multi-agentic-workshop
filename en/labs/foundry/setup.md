@@ -151,8 +151,8 @@ The output should contain the following resources (names may vary):
 | Storage Account     | `stcontosoretail{suffix}`     | Storage for the Function App                                 |
 | App Service Plan    | `asp-contosoretail-{suffix}`  | Hosting plan: Flex for Azure Functions                       |
 | Function App        | `func-contosoretail-{suffix}` | Contoso Retail API (.NET 10, dotnet-isolated)                |
-| AI Foundry Resource | `ais-contosoretail-{suffix}`  | Unified AI Foundry resource (AI Services + project management) with GPT-5.1 model deployed |
-| AI Foundry Project  | `aip-contosoretail-{suffix}`  | Working project inside the Foundry Resource                  |
+| Foundry Resource    | `ais-contosoretail-{suffix}`  | Unified Foundry resource (AI Services + project management) with GPT-5.1 model deployed |
+| Foundry Project     | `aip-contosoretail-{suffix}`  | Working project inside the Foundry Resource                  |
 | Search service (Foundry IQ) | `srch-contosoretail-{suffix}` | Serves the product catalog to `MarketingAgent` (Lab 4). Tier set with `-SearchSku`, `basic` by default |
 
 > 💰 **Foundry IQ adds one billable resource.** With the default `basic` tier it costs about US$2.5 per day while it exists. To avoid the cost you can deploy with `-SearchSku free`, but a subscription allows only **one** free search service: if you already have one, the deployment fails with `ServiceQuotaExceeded`, so use the default. Delete the resource group when you finish the workshop.
