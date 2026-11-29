@@ -9,7 +9,7 @@ This section of the workshop covers the **reasoning and execution layer** of the
 | Agent | Role | Description |
 |-------|------|-------------|
 | **Anders** | Executor Agent | Receives requests for operational actions (such as generating reports or rendering orders) and executes them by interacting with external services like the `FxContosoRetail` Azure Function. Type: `kind: "prompt"` with an OpenAPI tool. |
-| **Julie** | Planner Workflow | Orchestrates personalized marketing campaigns. Receives a customer segment description and runs a 5-step flow: (1) extracts the customer filter, (2) calls **SqlAgent** to generate T-SQL, (3) executes the query against Fabric via **Function App OpenAPI**, (4) calls **MarketingAgent** (with Web Search and the Contoso product catalog in Foundry IQ) to generate per-customer messages that recommend real products, (5) organizes the result as a JSON email campaign. Type: `kind: "workflow"` with 3 tools (2 agents + 1 OpenAPI). |
+| **Julie** | Planner Workflow | Orchestrates personalized marketing campaigns. Receives a customer segment description and runs a two-step workflow: (1) asks **SqlAgent** for the customers in the segment (it generates the T-SQL and runs it against Fabric through the **Function App OpenAPI** tool), (2) asks **MarketingAgent** (with Web Search and the Contoso product catalog in Foundry IQ) for a message per customer that recommends real products, and organizes the result as a JSON email campaign. Type: `kind: "hosted"`, built with the Microsoft Agent Framework. |
 
 ### Overall architecture
 
@@ -25,7 +25,7 @@ The Foundry layer sits at the center of the three-layer architecture:
 └─────────────────────┘
 ```
 
-The Anders and Julie agents use GPT-5.1 models deployed in Azure AI Services to reason about business information. Anders directly consumes the `FxContosoRetail` API via an OpenAPI tool. Julie orchestrates a multi-agent workflow: it uses **SqlAgent** (generates T-SQL), a **Function App** (executes the SQL against Fabric via OpenAPI), and **MarketingAgent** (generates personalized messages with Web Search and a product catalog served by Foundry IQ), coordinating everything autonomously as a `workflow`-type agent.
+The Anders and Julie agents use GPT-5.1 models deployed in Azure AI Services to reason about business information. Anders directly consumes the `FxContosoRetail` API via an OpenAPI tool. Julie is a hosted agent whose code runs a multi-agent workflow: she asks **SqlAgent** for the customers (it generates the T-SQL and runs it against Fabric through a Function App OpenAPI tool) and **MarketingAgent** for a personalized message per customer (with Web Search and a product catalog served by Foundry IQ), and the order of the steps is fixed by the workflow.
 
 ---
 

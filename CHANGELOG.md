@@ -25,6 +25,11 @@ exists with another kind must now be deleted by hand in the portal before deploy
 remaining "legacy agent" wording in both deployers now says what is meant: the agent has
 no identity of its own.
 
+The READMEs and setup guides (en, es, pt) now describe Julie as she is: a hosted agent
+whose code defines a two-step workflow, instead of a `workflow`-kind agent with a
+five-step flow. The Portuguese-only `JulieBackup` project (a pre-migration copy of the
+old Julie) was removed together with its entries in the solution file.
+
 ## [Naming] — 2026-11-29: `JulieAgent` and `AndersAgent` become `JulieDeployer` and `AndersDeployer`
 
 The two console apps that provision the agents and chat with them were named like
