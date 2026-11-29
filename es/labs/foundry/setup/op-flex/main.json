@@ -5,7 +5,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.42.1.51946",
-      "templateHash": "2200016722625070836"
+      "templateHash": "160862175541115395"
     }
   },
   "parameters": {
@@ -51,6 +51,46 @@
         "description": "Capacidad del deployment (tokens por minuto en miles)."
       }
     },
+    "searchSku": {
+      "type": "string",
+      "defaultValue": "basic",
+      "allowedValues": [
+        "free",
+        "basic",
+        "standard"
+      ],
+      "metadata": {
+        "description": "Nivel de precio del servicio Foundry IQ (Azure AI Search) que usa MarketingAgent para el catálogo de productos. \"basic\" (~US$2.5/día) funciona en cualquier suscripción. \"free\" no cuesta nada pero está limitado a UN servicio por suscripción, así que el despliegue falla si ya tienes uno."
+      }
+    },
+    "embeddingModelName": {
+      "type": "string",
+      "defaultValue": "text-embedding-3-small",
+      "metadata": {
+        "description": "Modelo de embeddings que usa Foundry IQ para vectorizar el catálogo de productos."
+      }
+    },
+    "embeddingModelVersion": {
+      "type": "string",
+      "defaultValue": "1",
+      "metadata": {
+        "description": "Versión del modelo de embeddings."
+      }
+    },
+    "embeddingDeploymentName": {
+      "type": "string",
+      "defaultValue": "embedding-deployment",
+      "metadata": {
+        "description": "Nombre del deployment de embeddings (independiente del nombre del modelo)."
+      }
+    },
+    "embeddingDeploymentCapacity": {
+      "type": "int",
+      "defaultValue": 30,
+      "metadata": {
+        "description": "Capacidad del deployment de embeddings (tokens por minuto en miles)."
+      }
+    },
     "fabricWarehouseSqlEndpoint": {
       "type": "string",
       "defaultValue": "",
@@ -80,8 +120,14 @@
     "functionAppName": "[format('func-contosoretail-{0}', variables('suffix'))]",
     "aiFoundryName": "[format('ais-contosoretail-{0}', variables('suffix'))]",
     "aiProjectName": "[format('aip-contosoretail-{0}', variables('suffix'))]",
-    "bingGroundingName": "[format('bingsearch-{0}', variables('suffix'))]",
-    "bingConnectionName": "[format('{0}-bingsearchconnection', variables('aiFoundryName'))]",
+    "searchServiceName": "[format('srch-contosoretail-{0}', variables('suffix'))]",
+    "knowledgeContainerName": "knowledge",
+    "knowledgeBaseName": "contoso-catalog-kb",
+    "knowledgeBaseConnectionName": "foundryiq-kb-connection",
+    "searchApiVersion": "2026-10-01",
+    "storageBlobDataReaderRoleId": "2a2b9908-6ea1-4ae2-8e65-a410df84e7d1",
+    "cognitiveServicesUserRoleId": "a97b65f3-24c7-4388-baec-2e87135dc908",
+    "searchIndexDataReaderRoleId": "1407120a-92aa-4202-b7e9-c0e197c71c8f",
     "deploymentContainerName": "[format('app-package-{0}', toLower(variables('functionAppName')))]",
     "hasFabricWarehouseConfig": "[and(not(empty(parameters('fabricWarehouseSqlEndpoint'))), not(empty(parameters('fabricWarehouseDatabase'))))]",
     "computedFabricWarehouseConnectionString": "[format('Server=tcp:{0},1433;Database={1};Encrypt=True;TrustServerCertificate=False;Authentication=Active Directory Default;Connection Timeout=30;', parameters('fabricWarehouseSqlEndpoint'), parameters('fabricWarehouseDatabase'))]",
@@ -130,6 +176,14 @@
       "type": "Microsoft.Storage/storageAccounts/blobServices/containers",
       "apiVersion": "2023-05-01",
       "name": "[format('{0}/{1}/{2}', variables('storageAccountName'), 'default', variables('deploymentContainerName'))]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Storage/storageAccounts/blobServices', variables('storageAccountName'), 'default')]"
+      ]
+    },
+    {
+      "type": "Microsoft.Storage/storageAccounts/blobServices/containers",
+      "apiVersion": "2023-05-01",
+      "name": "[format('{0}/{1}/{2}', variables('storageAccountName'), 'default', variables('knowledgeContainerName'))]",
       "dependsOn": [
         "[resourceId('Microsoft.Storage/storageAccounts/blobServices', variables('storageAccountName'), 'default')]"
       ]
@@ -193,7 +247,7 @@
           },
           "runtime": {
             "name": "dotnet-isolated",
-            "version": "8.0"
+            "version": "10.0"
           }
         },
         "siteConfig": {
@@ -255,40 +309,118 @@
         }
       },
       "dependsOn": [
-        "[resourceId('Microsoft.CognitiveServices/accounts', variables('aiFoundryName'))]"
+        "[resourceId('Microsoft.CognitiveServices/accounts', variables('aiFoundryName'))]",
+        "[resourceId('Microsoft.CognitiveServices/accounts/projects', variables('aiFoundryName'), variables('aiProjectName'))]"
       ]
     },
     {
-      "type": "Microsoft.Bing/accounts",
-      "apiVersion": "2020-06-10",
-      "name": "[variables('bingGroundingName')]",
-      "location": "global",
+      "type": "Microsoft.CognitiveServices/accounts/deployments",
+      "apiVersion": "2025-06-01",
+      "name": "[format('{0}/{1}', variables('aiFoundryName'), parameters('embeddingDeploymentName'))]",
       "sku": {
-        "name": "G1"
+        "name": "Standard",
+        "capacity": "[parameters('embeddingDeploymentCapacity')]"
       },
-      "kind": "Bing.Grounding"
-    },
-    {
-      "type": "Microsoft.CognitiveServices/accounts/connections",
-      "apiVersion": "2025-04-01-preview",
-      "name": "[format('{0}/{1}', variables('aiFoundryName'), variables('bingConnectionName'))]",
       "properties": {
-        "category": "ApiKey",
-        "target": "https://api.bing.microsoft.com/",
-        "authType": "ApiKey",
-        "credentials": {
-          "key": "[listKeys(resourceId('Microsoft.Bing/accounts', variables('bingGroundingName')), '2020-06-10').key1]"
-        },
-        "isSharedToAll": true,
-        "metadata": {
-          "ApiType": "Azure",
-          "Location": "[reference(resourceId('Microsoft.Bing/accounts', variables('bingGroundingName')), '2020-06-10', 'full').location]",
-          "ResourceId": "[resourceId('Microsoft.Bing/accounts', variables('bingGroundingName'))]"
+        "model": {
+          "name": "[parameters('embeddingModelName')]",
+          "format": "OpenAI",
+          "version": "[parameters('embeddingModelVersion')]"
         }
       },
       "dependsOn": [
         "[resourceId('Microsoft.CognitiveServices/accounts', variables('aiFoundryName'))]",
-        "[resourceId('Microsoft.Bing/accounts', variables('bingGroundingName'))]"
+        "[resourceId('Microsoft.CognitiveServices/accounts/deployments', variables('aiFoundryName'), parameters('gptDeploymentName'))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Search/searchServices",
+      "apiVersion": "2025-05-01",
+      "name": "[variables('searchServiceName')]",
+      "location": "[parameters('location')]",
+      "tags": "[variables('tags')]",
+      "identity": {
+        "type": "SystemAssigned"
+      },
+      "sku": {
+        "name": "[parameters('searchSku')]"
+      },
+      "properties": {
+        "replicaCount": 1,
+        "partitionCount": 1,
+        "hostingMode": "Default",
+        "publicNetworkAccess": "enabled",
+        "semanticSearch": "free",
+        "authOptions": {
+          "aadOrApiKey": {
+            "aadAuthFailureMode": "http401WithBearerChallenge"
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.Storage/storageAccounts', variables('storageAccountName'))]",
+      "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', variables('storageAccountName')), resourceId('Microsoft.Search/searchServices', variables('searchServiceName')), variables('storageBlobDataReaderRoleId'))]",
+      "properties": {
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('storageBlobDataReaderRoleId'))]",
+        "principalId": "[reference(resourceId('Microsoft.Search/searchServices', variables('searchServiceName')), '2025-05-01', 'full').identity.principalId]",
+        "principalType": "ServicePrincipal"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Search/searchServices', variables('searchServiceName'))]",
+        "[resourceId('Microsoft.Storage/storageAccounts', variables('storageAccountName'))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.CognitiveServices/accounts', variables('aiFoundryName'))]",
+      "name": "[guid(resourceId('Microsoft.CognitiveServices/accounts', variables('aiFoundryName')), resourceId('Microsoft.Search/searchServices', variables('searchServiceName')), variables('cognitiveServicesUserRoleId'))]",
+      "properties": {
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('cognitiveServicesUserRoleId'))]",
+        "principalId": "[reference(resourceId('Microsoft.Search/searchServices', variables('searchServiceName')), '2025-05-01', 'full').identity.principalId]",
+        "principalType": "ServicePrincipal"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.CognitiveServices/accounts', variables('aiFoundryName'))]",
+        "[resourceId('Microsoft.Search/searchServices', variables('searchServiceName'))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.Search/searchServices', variables('searchServiceName'))]",
+      "name": "[guid(resourceId('Microsoft.Search/searchServices', variables('searchServiceName')), resourceId('Microsoft.CognitiveServices/accounts/projects', variables('aiFoundryName'), variables('aiProjectName')), variables('searchIndexDataReaderRoleId'))]",
+      "properties": {
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('searchIndexDataReaderRoleId'))]",
+        "principalId": "[reference(resourceId('Microsoft.CognitiveServices/accounts/projects', variables('aiFoundryName'), variables('aiProjectName')), '2025-06-01', 'full').identity.principalId]",
+        "principalType": "ServicePrincipal"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.CognitiveServices/accounts/projects', variables('aiFoundryName'), variables('aiProjectName'))]",
+        "[resourceId('Microsoft.Search/searchServices', variables('searchServiceName'))]"
+      ]
+    },
+    {
+      "type": "Microsoft.CognitiveServices/accounts/projects/connections",
+      "apiVersion": "2025-10-01-preview",
+      "name": "[format('{0}/{1}/{2}', variables('aiFoundryName'), variables('aiProjectName'), variables('knowledgeBaseConnectionName'))]",
+      "properties": {
+        "authType": "ProjectManagedIdentity",
+        "category": "RemoteTool",
+        "target": "[format('https://{0}.search.windows.net/knowledgebases/{1}/mcp?api-version={2}', variables('searchServiceName'), variables('knowledgeBaseName'), variables('searchApiVersion'))]",
+        "isSharedToAll": true,
+        "audience": "https://search.azure.com/",
+        "metadata": {
+          "ApiType": "Azure"
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.CognitiveServices/accounts/projects', variables('aiFoundryName'), variables('aiProjectName'))]",
+        "[extensionResourceId(resourceId('Microsoft.Search/searchServices', variables('searchServiceName')), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.Search/searchServices', variables('searchServiceName')), resourceId('Microsoft.CognitiveServices/accounts/projects', variables('aiFoundryName'), variables('aiProjectName')), variables('searchIndexDataReaderRoleId')))]",
+        "[resourceId('Microsoft.Search/searchServices', variables('searchServiceName'))]"
       ]
     },
     {
@@ -408,17 +540,41 @@
       "type": "string",
       "value": "[reference(resourceId('Microsoft.CognitiveServices/accounts/projects', variables('aiFoundryName'), variables('aiProjectName')), '2025-06-01').endpoints['AI Foundry API']]"
     },
-    "bingGroundingName": {
+    "subscriptionId": {
       "type": "string",
-      "value": "[variables('bingGroundingName')]"
+      "value": "[subscription().subscriptionId]"
     },
-    "bingConnectionName": {
+    "resourceGroupName": {
       "type": "string",
-      "value": "[variables('bingConnectionName')]"
+      "value": "[resourceGroup().name]"
     },
-    "bingConnectionId": {
+    "searchServiceName": {
       "type": "string",
-      "value": "[resourceId('Microsoft.CognitiveServices/accounts/connections', variables('aiFoundryName'), variables('bingConnectionName'))]"
+      "value": "[variables('searchServiceName')]"
+    },
+    "searchEndpoint": {
+      "type": "string",
+      "value": "[format('https://{0}.search.windows.net', variables('searchServiceName'))]"
+    },
+    "searchSku": {
+      "type": "string",
+      "value": "[parameters('searchSku')]"
+    },
+    "knowledgeContainerName": {
+      "type": "string",
+      "value": "[variables('knowledgeContainerName')]"
+    },
+    "knowledgeBaseName": {
+      "type": "string",
+      "value": "[variables('knowledgeBaseName')]"
+    },
+    "knowledgeBaseConnectionName": {
+      "type": "string",
+      "value": "[variables('knowledgeBaseConnectionName')]"
+    },
+    "embeddingDeploymentName": {
+      "type": "string",
+      "value": "[parameters('embeddingDeploymentName')]"
     }
   }
 }

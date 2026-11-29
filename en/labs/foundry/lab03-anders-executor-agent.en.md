@@ -57,16 +57,16 @@ For Anders to interact with the Contoso Retail API, we will define an **OpenAPI 
 
 | Tool | Description | Download |
 |------|-------------|----------|
-| **.NET 8 SDK** | Build and run the Function App and the Anders agent | [Download](https://dotnet.microsoft.com/download/dotnet/8.0) |
+| **.NET 10 SDK (LTS)** | Build and run the Function App and the Anders agent | [Download](https://dotnet.microsoft.com/download/dotnet/10.0) |
 | **Azure CLI** | Authenticate to Azure, deploy resources, and assign RBAC roles | [Install](https://learn.microsoft.com/cli/azure/install-azure-cli) |
-| **Azure Functions Core Tools** | Publish the Function App to Azure (recommended option) | [Install](https://learn.microsoft.com/azure/azure-functions/functions-run-local#install-the-azure-functions-core-tools) |
-| **PowerShell** | Run deployment scripts | Windows: included · macOS/Linux: [Install PowerShell 7+](https://learn.microsoft.com/powershell/scripting/install/installing-powershell) |
+| **Azure Functions Core Tools v4 (current release)** | Test locally or publish the Function App directly | [Install](https://learn.microsoft.com/azure/azure-functions/functions-run-local#install-the-azure-functions-core-tools) |
+| **PowerShell 7+** | Run deployment scripts | [Install](https://learn.microsoft.com/powershell/scripting/install/installing-powershell) |
 | **Git** | Clone the workshop repository | [Download](https://git-scm.com/downloads) |
 
 > [!TIP]
-> On **macOS**, you can install the tools using Homebrew:
+> On **macOS**, use the [.NET 10 installer](https://dotnet.microsoft.com/download/dotnet/10.0) and install the remaining tools using Homebrew:
 > ```bash
-> brew install dotnet-sdk azure-cli azure-functions-core-tools@4 powershell git
+> brew install azure-cli azure-functions-core-tools@4 powershell git
 > ```
 
 #### Azure infrastructure
@@ -83,17 +83,17 @@ Your user needs the **Cognitive Services User** role on the AI Services resource
 
 Run the following commands (replace `{suffix}` with your 5-character suffix):
 
-```powershell
+```bash
 # 1. Get your user name (UPN)
-$upn = az account show --query "user.name" -o tsv
+upn=$(az account show --query "user.name" -o tsv)
 
 # 2. Get the AI Services resource name (if you don't remember it)
 az cognitiveservices account list --resource-group rg-contoso-retail --query "[].name" -o tsv
 
 # 3. Assign the Cognitive Services User role
-az role assignment create `
-    --assignee $upn `
-    --role "Cognitive Services User" `
+az role assignment create \
+    --assignee "$upn" \
+    --role "Cognitive Services User" \
     --scope "/subscriptions/$(az account show --query id -o tsv)/resourceGroups/rg-contoso-retail/providers/Microsoft.CognitiveServices/accounts/ais-contosoretail-{suffix}"
 ```
 
@@ -126,7 +126,7 @@ Additionally, validate that `OrdersReporter` and `SqlExecutor` have OpenAPI attr
 
 ### Step 3: Verify build
 
-```powershell
+```bash
 cd /workspaces/multi-agentic-workshop/en/labs/foundry/code/api/FxContosoRetail
 dotnet build
 ```
@@ -203,45 +203,45 @@ Value mapping:
 
 If you want a full redeploy (infra + publish) using the setup:
 
-```powershell
+```bash
 # Flex Consumption
 cd /workspaces/multi-agentic-workshop/en/labs/foundry/setup/op-flex
-.\deploy.ps1 `
-    -TenantName "<tu-tenant>" `
-    -ResourceGroupName "rg-contoso-retail" `
-    -Location "eastus" `
-    -FabricWarehouseSqlEndpoint "<endpoint-sql-fabric>" `
+pwsh ./deploy.ps1 \
+    -TenantName "<tu-tenant>" \
+    -ResourceGroupName "rg-contoso-retail" \
+    -Location "eastus" \
+    -FabricWarehouseSqlEndpoint "<endpoint-sql-fabric>" \
     -FabricWarehouseDatabase "<database-warehouse>"
 ```
 
-```powershell
-# Consumption (Y1)
-cd /workspaces/multi-agentic-workshop/en/labs/foundry/setup/op-consumption
-.\deploy.ps1 `
-    -TenantName "<tu-tenant>" `
-    -ResourceGroupName "rg-contoso-retail" `
-    -Location "eastus" `
-    -FabricWarehouseSqlEndpoint "<endpoint-sql-fabric>" `
+```bash
+# Classic Consumption (Windows Y1; Spanish folder only)
+cd /workspaces/multi-agentic-workshop/es/labs/foundry/setup/op-consumption
+pwsh ./deploy.ps1 \
+    -TenantName "<tu-tenant>" \
+    -ResourceGroupName "rg-contoso-retail" \
+    -Location "eastus" \
+    -FabricWarehouseSqlEndpoint "<endpoint-sql-fabric>" \
     -FabricWarehouseDatabase "<database-warehouse>"
 ```
 
 > **Codespaces / Cloud Shell users:** If you originally deployed using `deployFromAzure.ps1`, use that script instead:
 >
-> ```powershell
+> ```bash
 > # Flex Consumption (from Codespaces / Cloud Shell)
 > cd /workspaces/multi-agentic-workshop/en/labs/foundry/setup/op-flex
-> pwsh ./deployFromAzure.ps1 `
->     -FabricWarehouseSqlEndpoint "<endpoint-sql-fabric>" `
+> pwsh ./deployFromAzure.ps1 \
+>     -FabricWarehouseSqlEndpoint "<endpoint-sql-fabric>" \
 >     -FabricWarehouseDatabase "<database-warehouse>"
 > ```
 
-> If you only changed Function App code and do not need to touch infrastructure, use Option A or Option B below.
+> If the existing Function App still uses an older .NET runtime, run the full redeploy above before using the code-only options. Use Option A or B only when the app is already on .NET 10 isolated and no infrastructure changes are needed.
 
 ### Option A: Using Azure Functions Core Tools (recommended)
 
 If you have [Azure Functions Core Tools](https://learn.microsoft.com/azure/azure-functions/functions-run-local#install-the-azure-functions-core-tools) installed, redeployment is a single command:
 
-```powershell
+```bash
 cd /workspaces/multi-agentic-workshop/en/labs/foundry/code/api/FxContosoRetail
 func azure functionapp publish func-contosoretail-<suffix>
 ```
@@ -252,23 +252,22 @@ func azure functionapp publish func-contosoretail-<suffix>
 
 If you do not have the `func` CLI, you can publish manually using `az`:
 
-```powershell
+```bash
 # 1. Build the project
 cd /workspaces/multi-agentic-workshop/en/labs/foundry/code/api/FxContosoRetail
-dotnet publish --configuration Release --output bin\publish
+dotnet publish --configuration Release --output bin/publish
 
-# 2. Create the zip package
-Compress-Archive -Path "bin\publish\*" -DestinationPath "$env:TEMP\fxcontosoretail.zip" -Force
+# 2. Create the zip package (the trailing "." also includes the hidden .azurefunctions folder)
+(cd bin/publish && zip -r ../fxcontosoretail.zip .)
 
 # 3. Deploy to Azure
-az functionapp deployment source config-zip `
-    --resource-group rg-contoso-retail `
-    --name func-contosoretail-<suffix> `
-    --src "$env:TEMP\fxcontosoretail.zip"
+az functionapp deployment source config-zip \
+    --resource-group rg-contoso-retail \
+    --name func-contosoretail-<suffix> \
+    --src bin/fxcontosoretail.zip
 
 # 4. Clean up temporary files
-Remove-Item "$env:TEMP\fxcontosoretail.zip" -Force
-Remove-Item "bin\publish" -Recurse -Force
+rm -rf bin/publish bin/fxcontosoretail.zip
 ```
 
 ---
@@ -453,14 +452,14 @@ Open the file `en/labs/foundry/code/agents/AndersAgent/ms-foundry/appsettings.js
 
 ### Step 2: Build and run
 
-```powershell
+```bash
 cd /workspaces/multi-agentic-workshop/en/labs/foundry/code/agents/AndersAgent/ms-foundry
 dotnet build
 ```
 
 Make sure there are no build errors. Then run:
 
-```powershell
+```bash
 dotnet run
 ```
 
@@ -565,7 +564,7 @@ In subscriptions with strict Azure policies, the Storage Account backing the Fun
 - Every HTTP request to any endpoint returns 503 after a ~60-second timeout
 
 **Diagnosis:**
-```powershell
+```bash
 az storage account show --name stcontosoretail<suffix> --resource-group rg-contoso-retail --query "publicNetworkAccess" -o tsv
 ```
 
@@ -575,7 +574,7 @@ If it returns `Disabled`, that is the root cause.
 
 A convenience script is included in the repository:
 
-```powershell
+```bash
 cd /workspaces/multi-agentic-workshop/en/labs/foundry/setup
 pwsh unlock-storage.ps1
 ```

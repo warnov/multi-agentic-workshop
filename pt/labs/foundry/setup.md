@@ -9,7 +9,7 @@ Esta seção do workshop cobre a **camada de raciocínio e execução** da arqui
 | Agente | Papel | Descrição |
 |--------|-------|-----------|
 | **Anders** | Executor Agent | Recebe solicitações de ações operacionais (como a geração de relatórios ou renderização de pedidos) e as executa interagindo com serviços externos como a Azure Function `FxContosoRetail`. Tipo: `kind: "prompt"` com ferramenta OpenAPI. |
-| **Julie** | Planner Workflow | Orquestra campanhas de marketing personalizadas. Recebe uma descrição de segmento de clientes e executa um fluxo de 5 etapas: (1) extrai o filtro de clientes, (2) invoca o **SqlAgent** para gerar T-SQL, (3) executa a consulta contra o Fabric via **Function App OpenAPI**, (4) invoca o **MarketingAgent** (com Web Search) para gerar mensagens por cliente, (5) organiza o resultado como JSON de campanha de e-mails. Tipo: `kind: "workflow"` com 3 ferramentas (2 agentes + 1 OpenAPI). |
+| **Julie** | Planner Workflow | Orquestra campanhas de marketing personalizadas. Recebe uma descrição de segmento de clientes e executa um fluxo de 5 etapas: (1) extrai o filtro de clientes, (2) invoca o **SqlAgent** para gerar T-SQL, (3) executa a consulta contra o Fabric via **Function App OpenAPI**, (4) invoca o **MarketingAgent** (com Web Search e o catálogo de produtos da Contoso no Foundry IQ) para gerar mensagens por cliente que recomendam produtos reais, (5) organiza o resultado como JSON de campanha de e-mails. Tipo: `kind: "workflow"` com 3 ferramentas (2 agentes + 1 OpenAPI). |
 
 ### Arquitetura geral
 
@@ -25,7 +25,7 @@ A camada Foundry se localiza no centro da arquitetura de três camadas:
 └─────────────────────┘
 ```
 
-Os agentes Anders e Julie utilizam modelos GPT-5.1 implantados no Azure AI Services para raciocinar sobre as informações do negócio. Anders consome diretamente a API do `FxContosoRetail` via ferramenta OpenAPI. Julie orquestra um workflow multi-agente: usa o **SqlAgent** (gera T-SQL), uma **Function App** (executa o SQL contra o Fabric via OpenAPI) e o **MarketingAgent** (gera mensagens personalizadas com Web Search), coordenando tudo de forma autônoma como um agente do tipo `workflow`.
+Os agentes Anders e Julie utilizam modelos GPT-5.1 implantados no Azure AI Services para raciocinar sobre as informações do negócio. Anders consome diretamente a API do `FxContosoRetail` via ferramenta OpenAPI. Julie orquestra um workflow multi-agente: usa o **SqlAgent** (gera T-SQL), uma **Function App** (executa o SQL contra o Fabric via OpenAPI) e o **MarketingAgent** (gera mensagens personalizadas com Web Search e um catálogo de produtos servido pelo Foundry IQ), coordenando tudo de forma autônoma como um agente do tipo `workflow`.
 
 ---
 
@@ -37,7 +37,7 @@ Antes de iniciar os laboratórios, cada participante precisa implantar a infraes
 
 - **Azure CLI** instalado e atualizado ([instalar](https://aka.ms/installazurecli))
 
-- **.NET 8 SDK** instalado ([baixar](https://dotnet.microsoft.com/download/dotnet/8.0))
+- **SDK do .NET 10 (LTS)** instalado ([baixar](https://dotnet.microsoft.com/download/dotnet/10.0)). Execute `dotnet --version` em `pt/labs/foundry` e confirme que ele retorna `10.0.xxx`. Para testar Functions localmente, instale a versão atual do [Functions Core Tools v4](https://learn.microsoft.com/azure/azure-functions/functions-run-local#install-the-azure-functions-core-tools).
 
 - **PowerShell 7+** (necessário em todos os sistemas operacionais, incluindo Windows)
   - Windows: `winget install Microsoft.PowerShell` ou [baixar MSI](https://aka.ms/powershell-release?tag=stable)
@@ -70,19 +70,19 @@ Esses scripts podem ser executados nas nossas máquinas locais. Mas, para poder 
 
 2. **Fazer login com Azure CLI:**
 
-   ```powershell
+   ```bash
    az login
    ```
    Isso abrirá o navegador para que você se autentique com a conta do Azure atribuída para o laboratório. Após concluir, o terminal exibirá a lista de assinaturas disponíveis.
 
 3. **Verificar a assinatura ativa:**
 
-   ```powershell
+   ```bash
    az account show --output table
    ```
    Confirme que a assinatura exibida é a correta para o workshop. Se precisar alterá-la:
    
-   ```powershell
+   ```bash
    az account set --subscription "nome-ou-id-da-assinatura"
    ```
 
@@ -90,14 +90,16 @@ Esses scripts podem ser executados nas nossas máquinas locais. Mas, para poder 
 
 Após confirmar o login com o usuário adequado para sua assinatura do Azure, execute: 
 
-``` powershell
-cd labs\foundry\setup\op-flex
-.\deploy.ps1
+```bash
+cd pt/labs/foundry/setup/op-flex
+pwsh ./deploy.ps1
 ```
+
+> **Atualizando uma implantação existente do workshop?** Execute novamente o mesmo script com o nome do tenant, o grupo de recursos e as opções de implantação originais. O script atualiza o runtime da Function App e publica o ZIP do .NET 10 na mesma execução. Não basta publicar o ZIP se o aplicativo ainda estiver configurado para .NET 8.
 
 Após isso, o script solicitará interativamente os parâmetros da sua implantação. Pressione **Enter** para aceitar o valor padrão no caso da zona e grupo de recursos. Aqui você pode ver um exemplo de execução:
 
-``` powershell
+```text
 TenantName: 3345
 Pressione Enter para o padrão.
 Location [eastus]: 
@@ -109,7 +111,7 @@ FabricWarehouseDatabase: retail_sqldatabase_danrdol6ases3c-6d18d61e-43a5-4281-a7
 
 A seguinte confirmação será apresentada:
 
-``` powershell
+```text
 ========================================
  Workshop Multi-Agêntico - Implantação
  Plano: Flex Consumption (FC1 / Linux)
@@ -136,7 +138,7 @@ Após isso, você começará a ver o progresso da implantação e será informad
 
 Após a implantação, verifique que os recursos foram criados corretamente:
 
-```powershell
+```bash
 az resource list --resource-group rg-contoso-retail --output table
 ```
 
@@ -148,11 +150,16 @@ O resultado deve conter estes elementos (os nomes podem variar):
 | ------------------- | ----------------------------- | ------------------------------------------------------------ |
 | Storage Account     | `stcontosoretail{suffix}`     | Armazenamento para a Function App                            |
 | App Service Plan    | `asp-contosoretail-{suffix}`  | Plano de hospedagem: Flex para Azure Functions               |
-| Function App        | `func-contosoretail-{suffix}` | API da Contoso Retail (.NET 8, dotnet-isolated)              |
+| Function App        | `func-contosoretail-{suffix}` | API da Contoso Retail (.NET 10, dotnet-isolated)             |
 | AI Foundry Resource | `ais-contosoretail-{suffix}`  | Recurso unificado do AI Foundry (AI Services + gerenciamento de projetos) com modelo GPT-5.1 implantado |
 | AI Foundry Project  | `aip-contosoretail-{suffix}`  | Projeto de trabalho dentro do Foundry Resource               |
+| Serviço de busca (Foundry IQ) | `srch-contosoretail-{suffix}` | Serve o catálogo de produtos ao `MarketingAgent` (Lab 4). Camada definida com `-SearchSku`, `basic` por padrão |
+
+> 💰 **O Foundry IQ adiciona um recurso cobrado.** Com a camada `basic` padrão, custa cerca de US$ 2,5 por dia enquanto existir. Para evitar o custo você pode implantar com `-SearchSku free`, mas uma assinatura permite apenas **um** serviço de busca gratuito: se você já tiver um, a implantação falha com `ServiceQuotaExceeded`, então use o padrão. Apague o grupo de recursos ao terminar o workshop.
 
 > **Nota:** O `{suffix}` é um identificador único de 5 caracteres gerado automaticamente a partir do número de tenant fornecido. Isso garante que os nomes dos recursos não colidam entre participantes.
+
+> **Nota:** O Toolbox de Web Search e a base de conhecimento do Foundry IQ usados pelo `MarketingAgent` não aparecem aqui: não são recursos ARM, são criados automaticamente quando o `JulieAgent` é executado (uma chamada de data-plane, assim como criar um agente).
 
 ### Permissões RBAC para o Microsoft Foundry
 
@@ -160,19 +167,13 @@ Para que os agentes possam ser criados e executados no Microsoft Foundry, seu us
 
 Execute os seguintes comandos para atribuir o role (substitua `{suffix}` pelo seu sufixo de 5 caracteres):
 
-```powershell
-# Obter seu nome de usuário (UPN)
-$upn = az account show --query "user.name" -o tsv
-
-# Atribuir o role Cognitive Services User sobre o recurso de AI Services
-az role assignment create `
-    --assignee $upn `
-    --role "Cognitive Services User" `
-    --scope "/subscriptions/$(az account show --query id -o tsv)/resourceGroups/rg-contoso-retail/providers/Microsoft.CognitiveServices/accounts/ais-contosoretail-{suffix}"
+```bash
+# Atribuir o role Cognitive Services User sobre o recurso de AI Services ao seu próprio usuário
+az role assignment create --assignee "$(az account show --query user.name -o tsv)" --role "Cognitive Services User" --scope "/subscriptions/$(az account show --query id -o tsv)/resourceGroups/rg-contoso-retail/providers/Microsoft.CognitiveServices/accounts/ais-contosoretail-{suffix}"
 ```
 
 > **Nota:** Se não souber o nome exato do recurso, você pode verificá-lo com:
-> ```powershell
+> ```bash
 > az cognitiveservices account list --resource-group rg-contoso-retail --query "[].name" -o tsv
 > ```
 >
@@ -187,17 +188,24 @@ O deployer da Julie cria essa atribuição para você, então **o seu próprio u
 - **Foundry Project Manager** no escopo do projeto, ou
 - **Owner** no grupo de recursos `rg-contoso-retail`.
 
-```powershell
-$sub = az account show --query id -o tsv
-$upn = az account show --query "user.name" -o tsv
-
-az role assignment create `
-    --assignee $upn `
-    --role "Foundry Project Manager" `
-    --scope "/subscriptions/$sub/resourceGroups/rg-contoso-retail/providers/Microsoft.CognitiveServices/accounts/ais-contosoretail-{suffix}/projects/aip-contosoretail-{suffix}"
+```bash
+az role assignment create --assignee "$(az account show --query user.name -o tsv)" --role "Foundry Project Manager" --scope "/subscriptions/$(az account show --query id -o tsv)/resourceGroups/rg-contoso-retail/providers/Microsoft.CognitiveServices/accounts/ais-contosoretail-{suffix}/projects/aip-contosoretail-{suffix}"
 ```
 
 > Se você não conseguir essas permissões, o deployer não falha: ele imprime o comando `az role assignment create` exato para que um administrador o execute. Veja o Lab 4 para os detalhes.
+
+### Permissões adicionais para o Foundry IQ (Lab 4)
+
+O `MarketingAgent` recomenda produtos de um catálogo servido pelo Foundry IQ. O deployer da Julie envia o catálogo e cria a base de conhecimento **com a sua própria identidade**, que precisa de mais três funções no grupo de recursos `rg-contoso-retail`. Ser Owner não as inclui, porque cobrem operações de dados: **Search Service Contributor**, **Search Index Data Contributor** e **Storage Blob Data Contributor**.
+
+O script `setup/assign-role.sh` as atribui junto com *Cognitive Services User*. Execute-o quando a implantação terminar (é seguro executá-lo de novo):
+
+```bash
+cd pt/labs/foundry/setup
+bash assign-role.sh
+```
+
+As identidades dos serviços envolvidos (o serviço de busca e o projeto Foundry) recebem as suas funções do template Bicep.
 
 ---
 
@@ -213,7 +221,7 @@ labs/foundry/
 │   │   ├── main.bicep
 │   │   ├── storage-rbac.bicep
 │   │   └── deploy.ps1
-│   └── op-consumption/                    ← Opção clássica (Consumption Y1 / Windows)
+│   └── op-consumption/                    ← Opção clássica (Consumption Y1 / Windows; disponível em es/)
 │       ├── main.bicep
 │       ├── storage-rbac.bicep
 │       └── deploy.ps1
@@ -230,9 +238,9 @@ labs/foundry/
     │   │       ├── Program.cs
     │   │       └── appsettings.json
     │   ├── JulieAgent/                    ← Console App: implanta os agentes + chat com Julie
-    │   │   ├── Program.cs                 ← Cria SqlAgent/MarketingAgent, implanta Julie, concede RBAC
+    │   │   ├── Program.cs                 ← Cria o Toolbox e a base de conhecimento do Foundry IQ, cria SqlAgent/MarketingAgent, implanta Julie, concede RBAC
     │   │   ├── SqlAgent.cs                ← Sub-agente: gera T-SQL a partir de linguagem natural
-    │   │   ├── MarketingAgent.cs          ← Sub-agente: gera mensagens com Web Search (Toolbox)
+    │   │   ├── MarketingAgent.cs          ← Sub-agente: gera mensagens com Web Search (Toolbox) e o catálogo de produtos (Foundry IQ)
     │   │   ├── db-structure.txt           ← DDL do BD injetado no SqlAgent
     │   │   └── appsettings.json
     │   └── JulieHosted/                   ← A própria Julie (kind: hosted, Microsoft Agent Framework)
@@ -256,7 +264,7 @@ labs/foundry/
 | Lab   | Arquivo                                                         | Descrição                                                    |
 | ----- | --------------------------------------------------------------- | ------------------------------------------------------------ |
 | Lab 3 | [Anders — Executor Agent](lab03-anders-executor-agent.md)       | Criar o agente executor que gera relatórios e interage com serviços da Contoso Retail. |
-| Lab 4 | [Julie — Planner Agent](lab04-julie-planner-agent.md)           | Criar o agente orquestrador de campanhas de marketing usando o padrão workflow com sub-agentes (SqlAgent, MarketingAgent) e ferramenta OpenAPI. |
+| Lab 4 | [Julie — Planner Agent](lab04-julie-planner-agent.md)           | Criar o agente orquestrador de campanhas de marketing usando o padrão workflow com sub-agentes (SqlAgent, MarketingAgent), ferramenta OpenAPI, Web Search e um catálogo de produtos servido pelo Foundry IQ. |
 
 ---
 

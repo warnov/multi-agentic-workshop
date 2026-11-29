@@ -9,6 +9,7 @@
     - [Workflow Agents](#workflow-agents)
     - [Hosted Agents](#hosted-agents)
     - [Toolbox-Based Tools (MCP)](#toolbox-based-tools-mcp)
+    - [Knowledge Bases (Foundry IQ)](#knowledge-bases-foundry-iq)
     - [Implemented use case: personalized retail campaigns](#implemented-use-case-personalized-retail-campaigns)
 	- [Setup continuity](#setup-continuity)
 	- [Quick checklist](#quick-checklist)
@@ -35,14 +36,22 @@
 		- [Web Search: the engine behind the Toolbox](#web-search-the-engine-behind-the-toolbox)
 		- [MCP: the protocol that connects the agent with the Toolbox](#mcp-the-protocol-that-connects-the-agent-with-the-toolbox)
 		- [From theory to our case: how we wired it into MarketingAgent](#from-theory-to-our-case-how-we-wired-it-into-marketingagent)
+	- [Foundry IQ: how MarketingAgent knows the product catalog](#foundry-iq-how-marketingagent-knows-the-product-catalog)
+		- [What is Foundry IQ?](#what-is-foundry-iq)
+		- [Why MarketingAgent needs it](#why-marketingagent-needs-it)
+		- [The pieces and who creates each one](#the-pieces-and-who-creates-each-one)
+		- [How the agent reaches the knowledge base](#how-the-agent-reaches-the-knowledge-base)
+		- [Cost and pricing tier](#cost-and-pricing-tier)
 	- [What does Program.cs do exactly?](#what-does-programcs-do-exactly)
 	- [Identity and permissions of the hosted agent](#identity-and-permissions-of-the-hosted-agent)
 	- [Lab steps](#lab-steps)
 		- [Step 1: Configure appsettings.json](#step-1-configure-appsettingsjson)
 		- [Step 2: Ensure Fabric permissions are configured](#step-2-ensure-fabric-permissions-are-configured)
-		- [Step 3: Deploy and run Julie](#step-3-deploy-and-run-julie)
-		- [Step 4: Verify the role assignment](#step-4-verify-the-role-assignment)
-		- [Step 5: Test the end-to-end flow](#step-5-test-the-end-to-end-flow)
+		- [Step 3: Give your user the Foundry IQ roles](#step-3-give-your-user-the-foundry-iq-roles)
+		- [Step 4: Deploy and run Julie](#step-4-deploy-and-run-julie)
+		- [Step 5: Verify the role assignment](#step-5-verify-the-role-assignment)
+		- [Step 6: Explore the knowledge base](#step-6-explore-the-knowledge-base)
+		- [Step 7: Test the end-to-end flow](#step-7-test-the-end-to-end-flow)
 		- [Lab validation](#lab-validation)
 	- [Troubleshooting](#troubleshooting)
 	- [Challenges](#challenges)
@@ -66,13 +75,14 @@ You will progressively configure the environment, verify permissions and SQL con
 
 ## Advanced Foundry Agents Concepts
 
-This lab enriches the Contoso Retail scenario with three complementary capabilities:
+This lab enriches the Contoso Retail scenario with four complementary capabilities:
 
 - **Workflow Agents**: explicit, deterministic orchestration built with the Microsoft Agent Framework.
 - **Hosted Agents**: custom agent applications deployed and operated by Microsoft Foundry.
 - **Toolbox-Based Tools (MCP)**: centrally managed tools exposed through a single endpoint compatible with the Model Context Protocol (MCP).
+- **Knowledge Bases (Foundry IQ)**: your own documents, indexed and served to the agents with citations, so they answer from company data instead of from the model's memory.
 
-Together, these concepts show how to coordinate specialized agents, connect them to enterprise data and centrally governed tools, and deploy the orchestration as a Foundry agent.
+Together, these concepts show how to coordinate specialized agents, connect them to enterprise data and centrally governed tools, ground them in your own content, and deploy the orchestration as a Foundry agent.
 
 ### Workflow Agents
 
@@ -116,6 +126,16 @@ This enables a third integration pattern, alongside those of Workflow Agents and
 
 See [Toolbox, Web Search, and MCP: how MarketingAgent searches](#toolbox-web-search-and-mcp-how-marketingagent-searches) for the full theory, protocol details, and a step-by-step walkthrough of the implementation.
 
+### Knowledge Bases (Foundry IQ)
+
+Web Search gives `MarketingAgent` knowledge about the *world*, but not about *Contoso's own products*. **Foundry IQ** (Azure AI Search for agents) covers that: you point it at your documents, it indexes them, and any agent can query them through a **knowledge base**.
+
+- A **knowledge source** connects Foundry IQ to the content (here, a Blob container with the Contoso product catalog) and builds the whole ingestion pipeline: chunking, vector embeddings and an index.
+- A **knowledge base** groups one or more knowledge sources behind a single retrieval endpoint, and returns the relevant passages **with references**.
+- The knowledge base is exposed over **MCP** and plugs into the agent exactly like the Toolbox does: `McpTool` + `AsProjectTool`.
+
+In this lab the catalog gives `MarketingAgent` the real products and prices to recommend, and keeps the agent from inventing them. See [Foundry IQ: how MarketingAgent knows the product catalog](#foundry-iq-how-marketingagent-knows-the-product-catalog) for the full explanation.
+
 ### Implemented use case: personalized retail campaigns
 
 Julie implements a retail campaign workflow:
@@ -127,7 +147,7 @@ Julie implements a retail campaign workflow:
 5. `write-campaign` calls `MarketingAgent` once per customer, providing the customer's name and preferred category.
 6. Julie returns one personalized marketing message per customer in a JSON campaign document.
 
-`MarketingAgent` uses Web Search (via a Foundry Toolbox) to incorporate current information into the messages. The result includes the campaign name, data source, demo-data indicators, warnings, and the personalized messages.
+`MarketingAgent` uses Web Search (via a Foundry Toolbox) to incorporate current information into the messages, and the Contoso product catalog (a Foundry IQ knowledge base) to recommend real products of the customer's favorite category, with their prices. The result includes the campaign name, data source, demo-data indicators, warnings, and the personalized messages.
 
 The workflow supports three data modes:
 
@@ -143,7 +163,7 @@ Demo customers use `@example.invalid` addresses, and the response includes `data
 
 This lab assumes you have already completed:
 
-- The base Foundry infrastructure deployment (`en/labs/foundry/codespaces-setup.md`)
+- The base Foundry infrastructure deployment (`en/labs/foundry/codespaces-setup.md`). It also creates the Foundry IQ resources this lab uses: the search service, the `embedding-deployment` model, the `knowledge` container and the project connection.
 - The Fabric data flow from **Lab 1** (`../fabric/lab01-data-setup.en.md`)
 
 ## Quick checklist
@@ -225,9 +245,10 @@ The solution is now split into **two projects**:
 en/labs/foundry/code/agents/
 ├── JulieAgent/            ← deployer + local chat client (runs on your machine)
 │   ├── SqlAgent.cs             definition of the T-SQL prompt agent
-│   ├── MarketingAgent.cs       definition of the Web-Search-enabled prompt agent (Toolbox)
-│   ├── Program.cs              creates the sub-agents, deploys Julie, grants RBAC, opens the chat
+│   ├── MarketingAgent.cs       definition of the prompt agent with two MCP tools: Web Search (Toolbox) and the product catalog (Foundry IQ)
+│   ├── Program.cs              creates the Toolbox and the knowledge base, creates the sub-agents, deploys Julie, grants RBAC, opens the chat
 │   ├── db-structure.txt        database schema injected into SqlAgent
+│   ├── product-catalog.md      Contoso product catalog indexed by Foundry IQ
 │   └── appsettings.json
 └── JulieHosted/           ← the agent itself (runs inside Foundry)
     ├── Program.cs              workflow graph, Responses protocol, query + loop nodes
@@ -313,6 +334,10 @@ This is the part that makes the campaign useful. `write-campaign` calls `Marketi
 [YieldsOutput(typeof(string))]
 internal sealed class WriteCampaign(AIAgent marketingAgent) : Executor<CustomerQuery>("write-campaign")
 {
+    // Web Search and the Foundry IQ catalog make the model append citation markers
+    // such as 【6:0†source】. An e-mail body must be plain text, so Julie removes them.
+    private static readonly Regex CitationMarker = new(@"\s*【[^】]*】", RegexOptions.Compiled);
+
     public override async ValueTask HandleAsync(
         CustomerQuery query, IWorkflowContext context, CancellationToken cancellationToken = default)
     {
@@ -330,7 +355,7 @@ internal sealed class WriteCampaign(AIAgent marketingAgent) : Executor<CustomerQ
             {
                 to = customer.Email,
                 subject = $"{customer.FirstName}, news about {customer.FavoriteCategory}",
-                body = reply.Text
+                body = CitationMarker.Replace(reply.Text, string.Empty).Trim()
             });
         }
         // ... serialize the campaign and yield it
@@ -338,9 +363,11 @@ internal sealed class WriteCampaign(AIAgent marketingAgent) : Executor<CustomerQ
 }
 ```
 
-A customer who buys **Bikes** gets a message about a cycling event; a customer who buys **Clothing** gets one about fashion week. Each recipient, their own text.
+A customer who buys **Bikes** gets a message about a cycling event and bike models from the catalog; a customer who buys **Clothing** gets one about fashion week and the catalog's jerseys. Each recipient, their own text.
 
 > 💡 The graph API has no dynamic fan-out (N customers → N parallel invocations of the same node), so the loop lives inside the node. That is what makes per-customer personalization possible today.
+
+> 💡 **Why Julie strips the citations.** Foundry IQ returns references so an agent can *cite* its sources, and the model tends to write them inline (`【6:0†source】`) even when the prompt forbids it. Because the output format is Julie's job (it is built in C#, not in a prompt), the guarantee lives there. Each message takes about 15–25 seconds, since `MarketingAgent` calls two tools (Web Search and the catalog).
 
 ### Seeing the graph
 
@@ -443,7 +470,7 @@ return new PromptAgentDefinition(modelDeployment)
 
 ### MarketingAgent
 
-`MarketingAgent.cs` is also a `prompt` agent, but incorporates Web Search through a Foundry Toolbox exposed as an MCP server:
+`MarketingAgent.cs` is also a `prompt` agent, but it consumes **two MCP servers**: Web Search through a Foundry Toolbox, and the Contoso product catalog through a Foundry IQ knowledge base.
 
 Full instructions:
 
@@ -453,53 +480,73 @@ for Contoso Retail customers.
 
 Your workflow is as follows:
 
-1. You receive the full name of a customer and their favorite purchase category.
+1. You receive the full name of a customer and their favorite purchase category
+   (for example "Road Bikes", "Helmets", "Tents" or "Camping Stoves").
 2. You use the Web Search tool to look for recent or upcoming events
    related to that category. For example:
-   - If the category is "Bikes", look for cycling events.
-   - If the category is "Clothing", look for fashion events.
-   - If the category is "Accessories", look for technology or lifestyle events.
-   - If the category is "Components", look for engineering or manufacturing events.
+   - Bikes, frames, components, cycling clothing and accessories: cycling events.
+   - Backpacks, tents, sleeping bags, camping and hiking categories: outdoor and hiking events.
 3. From the search results, select the most relevant and current event.
-4. Generate a brief and motivational marketing message (maximum 3 paragraphs) that:
+4. You use the product catalog tool (knowledge base) to find one or two Contoso
+   products of the customer's favorite category.
+   - Recommend ONLY products returned by the catalog. Never invent products,
+     names or prices.
+   - Mention each recommended product by name, with its price.
+5. Generate a brief and motivational marketing message (maximum 3 paragraphs) that:
    - Greets the customer by name.
    - Mentions the event found and why it is relevant to the customer.
-   - Invites the customer to visit the Contoso Retail online catalog
-     to find the best products in the category and be prepared for the event.
+   - Recommends the catalog products and invites the customer to visit the
+     Contoso Retail online catalog to be ready for the event.
    - Uses a warm, enthusiastic, and professional tone.
    - Is written in English.
 
-5. Return **ONLY** the text of the marketing message. No JSON, no metadata,
+6. Return **ONLY** the text of the marketing message. No JSON, no metadata,
    and no additional explanations. Just the message ready to be sent by email.
+   Do NOT include citation markers or source references such as 【6:0†source】
+   or [1]: the recipient must read plain text.
 
 IMPORTANT: If you do not find relevant events, generate a general message about
 current trends in that category and invite the customer to explore the latest
-offerings from Contoso Retail.
+offerings from Contoso Retail. If the catalog has no product for the category,
+do not recommend any specific product: invite the customer to explore the catalog.
 ```
 
 Design rationale:
 
 - Separating marketing into its own agent decouples creativity from SQL logic.
 - Web Search provides current context without "polluting" Julie with web searches.
+- The catalog gives the agent **real recommendations**: the product name and price come from your own document, not from the model's memory.
+- "Recommend ONLY products returned by the catalog" is what prevents invented products. When a category has no product (for example "Garden Tools"), the agent writes a message about the event and the catalog, without recommending anything.
 - Limiting format/output simplifies later consolidation into campaign JSON.
-- The Toolbox centralizes the tool at the project level: it can be versioned or its search engine swapped without recompiling `MarketingAgent`.
+- The Toolbox centralizes the web tool at the project level: it can be versioned or its search engine swapped without recompiling `MarketingAgent`.
 
 ```csharp
-McpTool mcpTool = ResponseTool.CreateMcpTool(
+McpTool webSearchMcp = ResponseTool.CreateMcpTool(
     serverLabel: "marketing-websearch",
     serverUri: toolboxMcpEndpoint,
     serverDescription: "Foundry Toolbox with the Web Search tool",
     toolCallApprovalPolicy: GlobalMcpToolCallApprovalPolicy.NeverRequireApproval);
-ProjectsAgentTool webSearchTool = ProjectsAgentTool.AsProjectTool(mcpTool);
+ProjectsAgentTool webSearchTool = ProjectsAgentTool.AsProjectTool(webSearchMcp);
+
+McpTool catalogMcp = ResponseTool.CreateMcpTool(
+    serverLabel: "contoso-catalog",
+    serverUri: knowledgeBaseMcpEndpoint,
+    serverDescription: "Contoso product catalog (Foundry IQ knowledge base)",
+    allowedTools: new McpToolFilter { ToolNames = { "knowledge_base_retrieve" } },
+    toolCallApprovalPolicy: GlobalMcpToolCallApprovalPolicy.NeverRequireApproval);
+catalogMcp.ProjectConnectionId = knowledgeBaseConnectionName;
+ProjectsAgentTool catalogTool = ProjectsAgentTool.AsProjectTool(catalogMcp);
 
 return new DeclarativeAgentDefinition(modelDeployment)
 {
     Instructions = Instructions,
-    Tools = { webSearchTool }
+    Tools = { webSearchTool, catalogTool }
 };
 ```
 
 > 🔎 **Toolbox vs. direct tool**: unlike Anders (`OpenAPITool` embedded directly), MarketingAgent consumes Web Search through a **Toolbox** exposed as an MCP server. See the [Toolbox, Web Search, and MCP](#toolbox-web-search-and-mcp-how-marketingagent-searches) section below for the full theory and how it's wired into this use case.
+
+> 🔎 **The only difference between the two tools** is `ProjectConnectionId`: the Toolbox lives inside Foundry and authenticates with the caller's identity, whereas the knowledge base lives in another service (Foundry IQ), so Foundry needs a **project connection** that says how to authenticate against it. See [Foundry IQ: how MarketingAgent knows the product catalog](#foundry-iq-how-marketingagent-knows-the-product-catalog).
 
 ### Julie (hosted)
 
@@ -551,7 +598,7 @@ In the .NET SDK this shows up as **two distinct type families**:
 - **It's Microsoft's official recommendation** for replacing Grounding with Bing Search in new projects.
 - **Only exists as a `ToolboxTool`**: there is no (yet) direct `WebSearchTool` for prompt agents in the SDK — that's why this change required introducing a Toolbox, and wasn't a simple tool-type swap.
 
-> 💡 This is different from [**Web IQ**](https://aka.ms/WebIQLearn): it still works on invitation-based access, though it's expected to become the recommended option in the future.
+> 💡 [**Web IQ**](https://aka.ms/WebIQLearn) is Microsoft's suite of web search and grounding APIs. It is now available to Azure customers (subject to its terms of use), but it requires a paid subscription (Azure credits do not apply) and its usage is billed separately. Foundry's Web Search tool uses it only when added directly to an agent; the Toolbox in this lab uses Grounding with Bing Search, so no Web IQ resource is needed here.
 
 ### MCP: the protocol that connects the agent with the Toolbox
 
@@ -598,7 +645,7 @@ Step by step, as implemented in [Program.cs](code/agents/JulieAgent/Program.cs) 
 
 1. **`Program.cs`** creates (or reuses, if it already exists) a Toolbox version called `marketing-websearch-toolbox` containing a single `WebSearchToolboxTool` — no connection or credentials, just like creating an agent.
 2. It computes the Toolbox's **consumer** endpoint URL from the project endpoint: `{foundryEndpoint}/toolboxes/marketing-websearch-toolbox/mcp?api-version=v1`.
-3. It passes that URL to `MarketingAgent.GetAgentDefinition(modelDeployment, toolboxMcpEndpoint)`, which builds the `McpTool` + `AsProjectTool` and attaches it as the agent's only tool.
+3. It passes that URL to `MarketingAgent.GetAgentDefinition(...)`, which builds the `McpTool` + `AsProjectTool` for Web Search and attaches it to the agent. The same method adds a second tool, the Foundry IQ catalog, which is explained in [the next section](#foundry-iq-how-marketingagent-knows-the-product-catalog).
 4. When **Julie** (hosted agent, unchanged) invokes `MarketingAgent` as a sub-agent — via `projectClient.AsAIAgent(...).RunAsync(...)`, the same mechanism it uses to call `SqlAgent` —, `MarketingAgent`'s model decides to invoke the search tool; Foundry opens an MCP session against the Toolbox, runs the search with `WebSearchToolboxTool`, and returns the results to the model like any other tool call.
 
 This was already validated end-to-end in production: when testing the full flow, Julie generated a marketing campaign citing a real, current event (*UCI Gran Fondo World Series 2026*) for a customer in the "Bikes" segment — confirming that the full Toolbox → MCP → prompt agent → hosted agent chain works just as it did before with Bing, but without needing any external connection or resource.
@@ -608,8 +655,171 @@ With that, the map of the three ways of consuming tools that coexist in this wor
 | Agent | Type | How it consumes its tool |
 |---|---|---|
 | **Anders** | prompt | `OpenAPITool` embedded directly in the agent's definition |
-| **MarketingAgent** | prompt | `McpTool` + `AsProjectTool` pointing at a **Toolbox**'s MCP endpoint |
+| **MarketingAgent** (web) | prompt | `McpTool` + `AsProjectTool` pointing at a **Toolbox**'s MCP endpoint |
+| **MarketingAgent** (catalog) | prompt | `McpTool` + `AsProjectTool` + `ProjectConnectionId` pointing at a **Foundry IQ knowledge base**'s MCP endpoint |
 | **Julie** | hosted (workflow) | Has no tools of its own — orchestrates `SqlAgent` and `MarketingAgent` as sub-agents from code |
+
+## Foundry IQ: how MarketingAgent knows the product catalog
+
+This section explains the piece that gives `MarketingAgent` knowledge about Contoso itself: what Foundry IQ is, which resources take part, who creates each one, and how the agent reaches them.
+
+### What is Foundry IQ?
+
+**Foundry IQ is Azure AI Search.** It is the same service: the resource type (`Microsoft.Search/searchServices`), the endpoints (`https://<name>.search.windows.net`), the SDKs and the API versions are those of Azure AI Search, so you will still see that name in places such as older documentation. The name Foundry IQ highlights the layer designed for agents, which sits on top of the classic search engine:
+
+| Level | What you query | What you get back |
+|---|---|---|
+| **Classic search** | One **index** you designed (schema, fields) | Ranked documents |
+| **Knowledge base** (*agentic retrieval*) | One or more **knowledge sources** | Relevant passages with **references**, or a synthesized answer |
+
+The pieces of the second level:
+
+| Concept | What it is |
+|---|---|
+| **Knowledge source** | A connection to content (a Blob container, SharePoint, OneLake, the web...). For indexed sources, Foundry IQ generates the whole ingestion pipeline: data source, skillset (chunking + embeddings), index and indexer |
+| **Knowledge base** | The retrieval endpoint agents talk to. It groups knowledge sources and defines how retrieval behaves |
+| **Agentic retrieval** | The query pipeline: it can split a question into subqueries, run them in parallel, re-rank the results semantically and return them with references |
+| **Retrieval reasoning effort** | `minimal`, `low` or `medium`: how much a language model takes part in planning the queries |
+
+> ℹ️ **Maturity.** The retrieval engine used in this lab is the generally available contract (`api-version=2026-10-01`). The *project connection* of type `RemoteTool`, which lets a Foundry agent reach the knowledge base, is a preview feature of Foundry, like the Toolbox and hosted agents that the rest of the lab already uses.
+
+### Why MarketingAgent needs it
+
+Web Search alone gives `MarketingAgent` current context but no knowledge of Contoso's products, so without the catalog every message could only end with a generic invitation:
+
+```text
+...Visit the Contoso Retail online catalog to find the best products in the category.
+```
+
+With the catalog as a knowledge base, the agent writes this (real output of this lab, for a customer whose favorite category is **Bikes**):
+
+```text
+...To support your road cycling ambitions, take a look at Contoso Outdoor's Road-150 at $3,578.27,
+our flagship race bike with an ultra-light frame and high-end drivetrain built for competitive
+events and long fast climbs, or the Road-450 at $1,457.99, a dependable choice for club rides
+and weekend events with smooth shifting and confident braking.
+```
+
+Both products and both prices come from `product-catalog.md`, not from the model's memory. And when a category has no product in the catalog (try *Garden Tools*), the agent does **not** invent one.
+
+### The pieces and who creates each one
+
+Foundry IQ follows the same split as the rest of the lab: **infrastructure goes in Bicep, data-plane objects go in code** (like the Toolbox).
+
+| Piece | What it is | Created by |
+|---|---|---|
+| Search service `srch-contosoretail-{suffix}` | The Foundry IQ engine. The tier is chosen with the `searchSku` parameter (default `basic`) | `main.bicep` |
+| Deployment `embedding-deployment` | `text-embedding-3-small`, used to vectorize the catalog | `main.bicep` |
+| Container `knowledge` | Blob container that holds the catalog | `main.bicep` |
+| Role *Storage Blob Data Reader* | Lets the **search service identity** read the catalog | `main.bicep` |
+| Role *Cognitive Services User* | Lets the **search service identity** call the embeddings model | `main.bicep` |
+| Role *Search Index Data Reader* | Lets the **Foundry project identity** query the knowledge base | `main.bicep` |
+| Project connection `foundryiq-kb-connection` | Type `RemoteTool`, authenticated with the project's managed identity. Targets the knowledge base MCP endpoint | `main.bicep` |
+| Blob `product-catalog.md` | The product catalog, uploaded to `knowledge` | `JulieAgent/Program.cs` |
+| Knowledge source `contoso-catalog-ks` | Points at the container; generates the data source, skillset, index and indexer | `JulieAgent/Program.cs` |
+| Knowledge base `contoso-catalog-kb` | What `MarketingAgent` queries | `JulieAgent/Program.cs` |
+
+The names of the container, the knowledge base and the connection appear in both `main.bicep` and `Program.cs`. If you change one, change the other.
+
+#### The catalog
+
+`product-catalog.md` has one `##` section per **category**, named exactly as in the `CategoryName` column of the `product` table (*Road Bikes*, *Helmets*, *Camping Stoves*, *Wheels*...). That matters because `SqlAgent` returns `FavoriteCategory` from that column, and `MarketingAgent` searches the catalog with it. Each product repeats its category in its own text, so any passage retrieved on its own still says which category it belongs to:
+
+```markdown
+## Road Bikes
+
+Brand: Contoso Outdoor. Family: Bikes. Fast, efficient bikes for road racing, gran fondos, ...
+
+### Road-450: $1,457.99
+Category: Road Bikes. A dependable road bike for club rides and weekend events, with smooth
+shifting and confident braking.
+```
+
+Prices are the list prices of the sample database. The catalog covers **what Contoso's customers actually buy**: cycling and, to a lesser extent, camping and hiking.
+
+#### What `Program.cs` creates
+
+The knowledge source tells Foundry IQ where the catalog is and how to vectorize it. Note that the connection string has no key: it is a `ResourceId=`, and the search service reads the blobs with **its own managed identity**:
+
+```csharp
+var sourceDefinition = new
+{
+    name = "contoso-catalog-ks",
+    kind = "azureBlob",
+    azureBlobParameters = new
+    {
+        connectionString = $"ResourceId={storageResourceId};",   // no key: managed identity
+        containerName = "knowledge",
+        ingestionParameters = new
+        {
+            contentExtractionMode = "minimal",                    // plain text and Markdown
+            embeddingModel = new { kind = "azureOpenAI", azureOpenAIParameters = new {
+                resourceUri = "https://<account>.cognitiveservices.azure.com/",
+                deploymentId = "embedding-deployment", modelName = "text-embedding-3-small" } }
+        }
+    }
+};
+```
+
+The knowledge base groups the source and fixes how retrieval works:
+
+```csharp
+var baseDefinition = new
+{
+    name = "contoso-catalog-kb",
+    description = "Contoso Retail product catalog with product names, prices and descriptions...",
+    knowledgeSources = new[] { new { name = "contoso-catalog-ks" } },
+    retrievalReasoningEffort = new { kind = "minimal" },
+    outputMode = "extractiveData"
+};
+```
+
+Two decisions worth understanding:
+
+- **`minimal` reasoning effort.** No language model plans the queries inside Foundry IQ: `MarketingAgent`'s own model already writes them (it sends them in the `queries` argument of the tool). The result is the lowest latency and no extra model to deploy or authorize. `low` and `medium` add a planning model; the knowledge base only accepts the models listed for its API version, which at the time of writing did not include `gpt-5.1`.
+- **`extractiveData` output.** The knowledge base returns the matching passages, not a ready-made answer. The agent decides how to use them. That is what lets `MarketingAgent` mix an event and a product in a single message.
+
+The description of the knowledge base is not decoration: it is copied into the description of the `knowledge_base_retrieve` tool, so the agent knows what the knowledge base contains and when to use it.
+
+### How the agent reaches the knowledge base
+
+```mermaid
+flowchart LR
+    M[MarketingAgent<br/>prompt agent] -->|McpTool + ProjectConnectionId| C[Project connection<br/>foundryiq-kb-connection]
+    C -->|project managed identity<br/>Search Index Data Reader| K[Knowledge base<br/>contoso-catalog-kb]
+    K --> S[Knowledge source<br/>contoso-catalog-ks]
+    S --> I[(Index<br/>10 chunks)]
+    B[(Blob: knowledge/<br/>product-catalog.md)] -.->|indexer, search service identity| I
+```
+
+There are **no keys anywhere**. Three different identities take part, each with the minimum it needs:
+
+| Identity | Does | Role it holds |
+|---|---|---|
+| **Your user** | Uploads the catalog and creates the knowledge source and base (from `Program.cs`) | *Search Service Contributor*, *Search Index Data Contributor*, *Storage Blob Data Contributor* |
+| **Search service** | Reads the catalog from Blob and calls the embeddings model while indexing | *Storage Blob Data Reader*, *Cognitive Services User* |
+| **Foundry project** | Queries the knowledge base on behalf of the agent | *Search Index Data Reader* |
+
+The tool that the agent sees is called `knowledge_base_retrieve`, the one Foundry Agent Service uses to query a knowledge base. The agent calls it with a few short queries (`"Road Bikes"`) and receives the matching passages plus the references of their source, which the model usually writes inline as `【6:0†source】`.
+
+> 🔎 The connection is what makes this different from the Toolbox. Web Search lives inside Foundry and reuses the caller's identity; the knowledge base lives in **another service**, so Foundry needs a connection that says *where* it is and *which identity* to present.
+
+### Cost and pricing tier
+
+Foundry IQ comes with one billable resource, the search service, and you choose its tier when you deploy:
+
+```bash
+pwsh ./deploy.ps1 -TenantName "<your-temporary-tenant>"                      # basic (default)
+pwsh ./deploy.ps1 -TenantName "<your-temporary-tenant>" -SearchSku free      # no cost, with a catch
+```
+
+| `searchSku` | Cost | Notes |
+|---|---|---|
+| `basic` (default) | About US$2.5 per day while it exists | Works in any subscription |
+| `free` | None | Only **one** free search service per subscription. If you already have one, the deployment fails with `ServiceQuotaExceeded` |
+| `standard` | Higher | For production-sized catalogs; not needed here |
+
+The retrieval of this lab uses the free monthly allowance of tokens of agentic retrieval and the cost of the embeddings is negligible (one small document). **Delete the resource group when you finish the workshop** to stop the search service charges.
 
 ## What does Program.cs do exactly?
 
@@ -619,16 +829,18 @@ With that, the map of the three ways of consuming tools that coexist in this wor
 2. Read `db-structure.txt`.
 3. Download the Function App OpenAPI spec (if available).
 4. Create or reuse the Web Search Toolbox used by `MarketingAgent` (no connection or credentials needed: it's a data-plane call, same as creating an agent).
-5. Create or reuse the **prompt** sub-agents in Foundry.
-6. Deploy **Julie** as a hosted agent from the `JulieHosted` source folder.
-7. Grant Julie's identity the role it needs on the project.
-8. Open an interactive chat with Julie.
+5. **Prepare the Foundry IQ knowledge base**: upload `product-catalog.md` to the `knowledge` container, create or update the knowledge source and the knowledge base, and wait until the catalog is indexed. Every step is idempotent, so running the program again is safe and picks up any change you made to the catalog.
+6. Create or reuse the **prompt** sub-agents in Foundry.
+7. Deploy **Julie** as a hosted agent from the `JulieHosted` source folder.
+8. Grant Julie's identity the role it needs on the project.
+9. Open an interactive chat with Julie.
 
 The `EnsureAgent(...)` helper implements the **find → decide override → create version** pattern for the two prompt agents:
 
 ```csharp
 await EnsureAgent(SqlAgent.Name, SqlAgent.GetAgentDefinition(modelDeployment, dbStructure, openApiSpecJson));
-await EnsureAgent(MarketingAgent.Name, MarketingAgent.GetAgentDefinition(modelDeployment, marketingToolboxEndpoint));
+await EnsureAgent(MarketingAgent.Name, MarketingAgent.GetAgentDefinition(
+    modelDeployment, marketingToolboxEndpoint, knowledgeBaseMcpEndpoint, knowledgeBaseConnectionName));
 ```
 
 Julie is deployed from source with `CreateAgentVersionFromCodeAsync`:
@@ -729,17 +941,32 @@ Open `en/labs/foundry/code/agents/JulieAgent/appsettings.json` and replace all `
   "FunctionAppBaseUrl": "https://func-contosoretail-<suffix>.azurewebsites.net/api",
   "SubscriptionId": "<subscription-id>",
   "ResourceGroupName": "rg-contoso-retail",
+  "SearchEndpoint": "https://srch-contosoretail-<suffix>.search.windows.net",
+  "StorageAccountName": "stcontosoretail<suffix>",
   "JulieDataMode": "auto"
 }
 ```
 
-All these values are obtained from the deployment script output (or from the portal → AI Foundry resource → **Project settings** → **Overview**). `SubscriptionId` and `ResourceGroupName` are only used to grant Julie the **Foundry User** role on the project; they are unrelated to `MarketingAgent`'s Web Search tool, which needs no connection or credentials.
+All these values are obtained from the deployment script output (or from the portal → AI Foundry resource → **Project settings** → **Overview**). `SubscriptionId` and `ResourceGroupName` are used to grant Julie the **Foundry User** role on the project and to tell Foundry IQ which storage account holds the catalog; they are unrelated to `MarketingAgent`'s Web Search tool, which needs no connection or credentials. `SearchEndpoint` and `StorageAccountName` are the two values for Foundry IQ: the deployment script prints them as **Search Endpoint** and **Storage Account**.
 
 ### Step 2: Ensure Fabric permissions are configured
 
 Before running, confirm that you have already completed the **Manual configuration of permissions in Fabric** section in this document (Parts A and B). If you haven't, the Function App will not be able to execute SQL against the Warehouse and `SqlAgent` will fail.
 
-### Step 3: Deploy and run Julie
+### Step 3: Give your user the Foundry IQ roles
+
+Julie's deployer uploads the catalog and creates the knowledge base **with your own identity**. Being Owner is not enough, because the roles that cover these data operations are separate from ownership. The `assign-role.sh` script assigns them on the resource group, together with *Cognitive Services User*: *Search Service Contributor*, *Search Index Data Contributor* and *Storage Blob Data Contributor*.
+
+```bash
+cd /workspaces/multi-agentic-workshop/en/labs/foundry/setup
+bash assign-role.sh
+```
+
+Wait about a minute for the roles to propagate. If you skip this, the program stops with a clear message that includes the roles you are missing (`[Foundry IQ] Could not upload the catalog (403)...`).
+
+### Step 4: Deploy and run Julie
+
+The local deployer requires the [.NET 10 SDK](setup.md#prerequisites). Foundry also builds and runs the hosted agent on .NET 10 (`dotnet_10`).
 
 From the terminal, at the root of the repository:
 
@@ -751,20 +978,33 @@ dotnet run
 On startup, the program:
 
 1. Downloads the OpenAPI spec from the Function App (may take a few seconds).
-2. Asks whether to recreate `SqlAgent` and `MarketingAgent`. Answer `n` to keep the existing ones.
-3. Checks the `kind` of the existing `Julie`. If she is still a `workflow`, it asks permission to delete her, because the `kind` cannot be changed in place.
-4. Uploads the `JulieHosted` folder and waits for Foundry to build and provision it.
-5. Assigns the `Foundry User` role to Julie's new identity.
-6. Opens an interactive chat in the terminal.
+2. Creates (or reuses) the Web Search Toolbox.
+3. **Prepares the Foundry IQ knowledge base**: uploads the catalog, creates the knowledge source and the knowledge base, and waits for the indexing to finish.
+4. Creates `SqlAgent` and `MarketingAgent`. If they already exist (for example, when you run the program again), it asks whether to recreate them: answer `n` to keep them, or `y` after you change an agent's prompt or tools so that the new definition is deployed.
+5. Checks the `kind` of the existing `Julie`. If she is still a `workflow`, it asks permission to delete her, because the `kind` cannot be changed in place.
+6. Uploads the `JulieHosted` folder and waits for Foundry to build and provision it.
+7. Assigns the `Foundry User` role to Julie's new identity.
+8. Opens an interactive chat in the terminal.
 
 Expected output:
 
 ```text
+[Foundry] Looking for toolbox 'marketing-websearch-toolbox'...
+[Foundry] Toolbox 'marketing-websearch-toolbox' not found. Creating it.
+[Foundry] Toolbox 'marketing-websearch-toolbox' created.
+[Foundry IQ] Uploading 'product-catalog.md' (17972 bytes) to stcontosoretail<suffix>/knowledge...
+[Foundry IQ] Creating/updating knowledge source 'contoso-catalog-ks'...
+[Foundry IQ] Indexing the catalog (chunking + embeddings)...
+[Foundry IQ] Indexer inProgress... (1/60)
+[Foundry IQ] Catalog indexed: 10 chunks.
+[Foundry IQ] Creating/updating knowledge base 'contoso-catalog-kb'...
+[Foundry IQ] Knowledge base 'contoso-catalog-kb' is ready.
 [Foundry] Searching for agent 'SqlAgent'...
-[Foundry] Agent 'SqlAgent' found
-[Foundry] Delete 'SqlAgent' and recreate it from scratch? (y/N): n
-[Foundry] Keeping existing 'SqlAgent'.
-...
+[Foundry] Agent 'SqlAgent' not found. A new one will be created.
+[Foundry] Agent 'SqlAgent' created (v1)
+[Foundry] Searching for agent 'MarketingAgent'...
+[Foundry] Agent 'MarketingAgent' not found. A new one will be created.
+[Foundry] Agent 'MarketingAgent' created (v1)
 [Foundry] Agent 'Julie' not found. A new one will be created.
 [Foundry] Uploading Julie hosted agent source from .../JulieHosted...
 [Foundry] Julie version 1 created. Waiting for provisioning...
@@ -782,7 +1022,9 @@ Expected output:
 
 > ⏱️ The first deployment takes a few minutes because Foundry compiles the project remotely. Subsequent runs with unchanged source are much faster.
 
-### Step 4: Verify the role assignment
+> 💡 The Foundry IQ lines are repeated on every run, and that is intentional: if you edit `product-catalog.md`, the next run uploads it and re-indexes it, so the agent sees the change without any other step. The file size and the number of chunks can differ slightly depending on the file's line endings (a Windows checkout uses CRLF).
+
+### Step 5: Verify the role assignment
 
 ```bash
 az role assignment list \
@@ -792,7 +1034,36 @@ az role assignment list \
 
 Julie's `principal_id` must appear in the list. If it does not, run the `az role assignment create` command from the previous section.
 
-### Step 5: Test the end-to-end flow
+### Step 6: Explore the knowledge base
+
+Before testing the whole flow, look at what Foundry IQ built from the catalog. This is the best moment to understand what the agent will "see".
+
+**1. See it in the Azure portal.** Open the resource group → the search service `srch-contosoretail-<suffix>` (type *Foundry IQ (Azure AI Search)*) and check:
+
+| Where in the portal | What you should see |
+|---|---|
+| **Agentic retrieval** → **Knowledge sources** | `contoso-catalog-ks`, of kind *Azure Blob* |
+| **Agentic retrieval** → **Knowledge bases** | `contoso-catalog-kb`, with the source above and *minimal* retrieval reasoning effort |
+| **Search management** → **Indexers** | `contoso-catalog-ks-indexer`, last run *Success* |
+| **Search management** → **Indexes** | `contoso-catalog-ks-index`, with the catalog split into about **10 chunks** |
+
+Notice that you did not create the index, the indexer or the skillset: the knowledge source generated all of them (open **Data sources** and **Skillsets** too). That is the value of the higher-level API.
+
+**2. Query the generated index yourself.** Open **Search management** → **Indexes** → `contoso-catalog-ks-index` → **Search explorer** and search for `Road Bikes`, then `Camping Stoves`, then `Garden Tools`. For the first two the passages of the catalog come back; for the last one nothing relevant does, because the catalog has no such category. That is the raw material `MarketingAgent` gets, and the reason why it does not invent a product.
+
+> ℹ️ The knowledge base is configured with `minimal` retrieval reasoning effort, which accepts search *intents* instead of chat messages. That is why this step queries the index with Search explorer and the next one tests the knowledge base through the agent, which is how it is meant to be consumed.
+
+**3. Look at the agent's tools.** In the Foundry portal → your project → **Agents** → `MarketingAgent`, open its definition. It lists two MCP tools: `marketing-websearch` (the Toolbox) and `contoso-catalog` (the knowledge base, with the `knowledge_base_retrieve` tool). In the playground, ask:
+
+```text
+Customer: Laura Mendez. Favorite category: Camping Stoves.
+```
+
+The agent calls both tools and answers with an event and the stoves of the catalog with their prices. Then ask for `Garden Tools` and notice that it writes the message without recommending any product.
+
+> ⏱️ In the playground, a message takes 15–25 seconds: the agent makes two tool calls (web and catalog) before writing. In the playground you will also see the citation markers (`【8:0†source】`) that Julie removes from the final e-mail.
+
+### Step 7: Test the end-to-end flow
 
 Type a prompt describing the customer segment for the campaign. For example:
 
@@ -804,7 +1075,7 @@ Create a campaign for customers who have purchased bicycles
 Generate a campaign for customers whose favorite category is Clothing
 ```
 
-The graph runs in order: `query-customers` gets the segment, `write-campaign` asks `MarketingAgent` for one message per customer:
+The graph runs in order: `query-customers` gets the segment, `write-campaign` asks `MarketingAgent` for one message per customer. The console prints a status line (`[Status] Completed`) and then the campaign:
 
 ```json
 {
@@ -816,40 +1087,54 @@ The graph runs in order: `query-customers` gets the segment, `write-campaign` as
   "messages": [
     {
       "to": "ana.torres@example.com",
-      "subject": "Ana, news about Bikes",
-      "body": "Dear Ana Torres, this year's Tour de France, running from July 4 to July 26, 2026..."
+      "subject": "Ana, news about Road Bikes",
+      "body": "Hi Ana Torres, the 2026 Tour de France ran this summer... take a look at our Contoso Outdoor Road-150 at $3,578.27 ... or the Road-450 at $1,457.99..."
     },
     {
       "to": "luis.garcia@example.com",
-      "subject": "Luis, news about Clothing",
-      "body": "Dear Luis Garcia, Milan Women's Fashion Week, taking place September 22-28, 2026..."
+      "subject": "Luis, news about Jerseys",
+      "body": "Hi Luis Garcia, cycling apparel is evolving fast... we recommend our Long-Sleeve Logo Jersey from $49.99 and our Short-Sleeve Classic Jersey from $53.99..."
     }
   ]
 }
 ```
 
-> ✅ The two bodies are **different**: one talks about cycling, the other about fashion, because each came from its own `MarketingAgent` call with that customer's category.
+> ✅ The two bodies are **different**: one talks about road bikes and recommends two bike models, the other about cycling clothing and recommends two jerseys, because each came from its own `MarketingAgent` call with that customer's category. Every product name and price comes from `product-catalog.md`: check them against the file.
 
-**Without Fabric configured**, the run still succeeds. This is real output from the lab environment:
+> ✅ The bodies are plain text. `MarketingAgent` writes citation markers (`【6:0†source】`) next to the facts it takes from the web and from the catalog, and `WriteCampaign` removes them before building the e-mail.
+
+**Without Fabric configured**, the run still succeeds. This is real output from the lab environment (`JULIE_DATA_MODE=demo`, prompt *Create a campaign for customers who have purchased bicycles*):
 
 ```json
 {
   "campaignName": "Contoso Retail campaign (DEMO DATA)",
   "dataSource": "demo",
   "isDemoData": true,
-  "warning": "Fabric SQL is not available (HTTP 400 (invalid_request_error: tool_user_error)). These customers are fictional.",
-  "messageCount": 3,
+  "warning": "JULIE_DATA_MODE=demo: Fabric SQL was not queried. These customers are fictional. They were filtered to the 'Bikes' segment.",
+  "messageCount": 1,
   "messages": [
-    { "to": "ana.torres@example.invalid",  "subject": "Ana, news about Bikes",        "body": "...Tour de France 2026..." },
-    { "to": "luis.garcia@example.invalid", "subject": "Luis, news about Clothing",    "body": "...New York, London, Milan and Paris Fashion Weeks..." },
-    { "to": "mia.chen@example.invalid",    "subject": "Mia, news about Accessories",  "body": "...CES 2026, AI-enhanced earbuds, next-gen smartwatches..." }
+    {
+      "to": "ana.torres@example.invalid",
+      "subject": "Ana, news about Bikes",
+      "body": "Hi Ana Torres, ... early-2027 events like the Rattlesnake Gravel Grind in Texas and the True Grit Epic in Utah are perfect inspiration ... we recommend our Contoso Outdoor Road-250 performance road bike at $2,443.35 ... and the versatile Mountain-300 at $1,079.99 ..."
+    }
   ]
 }
 ```
 
-The marketing half works exactly as it would with real data — three customers, three different topics — while `dataSource`, `isDemoData` and `warning` make it impossible to mistake the result for real customers.
+The demo customers use the generic categories *Bikes*, *Clothing*, *Accessories* and *Components*. The catalog groups its products under those same families (see its *Catalog overview*), so even the fictional customers receive real recommendations. With real data, `FavoriteCategory` is the exact category of the database (*Road Bikes*, *Helmets*...), and the catalog has a section for each one.
 
-With `JULIE_DATA_MODE=real` the same situation fails instead, with status `Failed` and the full `SqlExecutor` error, which is what you want while diagnosing the connection.
+The marketing half works exactly as it would with real data, while `dataSource`, `isDemoData` and `warning` make it impossible to mistake the result for real customers.
+
+With `JULIE_DATA_MODE=real` the same situation fails instead, with status `Failed` and the full `SqlExecutor` error, which is what you want while diagnosing the connection:
+
+```text
+  [Status] Failed
+  [Error] { "error": "Validation Error", "message": "('HTTP error 400: Bad Request', ...
+            "func_call_name": "sqlExecutor", "spec_id": "SqlExecutor" ... }
+```
+
+> ⏱️ Each customer takes about 15–25 seconds, because `MarketingAgent` calls Web Search and the catalog before writing. A segment with many customers takes proportionally longer: the loop is sequential.
 
 ### Lab validation
 
@@ -859,7 +1144,12 @@ The lab is considered complete when:
 - [ ] `Julie` is listed as a **hosted** agent with an `active` version.
 - [ ] Julie's identity holds the `Foundry User` role on the project.
 - [ ] The agent logs show the DOT graph printed at startup, with the two nodes.
+- [ ] The deployer printed `[Foundry IQ] Catalog indexed: 10 chunks.` (the exact number can differ by one) and `Knowledge base 'contoso-catalog-kb' is ready.`
+- [ ] In the Azure portal, the search service shows the knowledge source `contoso-catalog-ks`, the knowledge base `contoso-catalog-kb` and an indexer whose last run succeeded.
+- [ ] `MarketingAgent` lists two MCP tools: `marketing-websearch` and `contoso-catalog`.
 - [ ] A campaign prompt returns one message **per customer**, each about that customer's own category.
+- [ ] Each message recommends **products and prices that exist in `product-catalog.md`**, and contains no citation markers.
+- [ ] Asking `MarketingAgent` about a category that is not in the catalog (*Garden Tools*) produces a message **without any invented product**.
 - [ ] With Fabric configured, the answer carries `"dataSource": "fabric"`.
 - [ ] Without Fabric, the run still succeeds and carries `"isDemoData": true` plus a warning — nothing is passed off as real.
 
@@ -869,6 +1159,14 @@ The lab is considered complete when:
 
 | Symptom | Cause | Fix |
 |---|---|---|
+| `[Foundry IQ] Could not upload the catalog (403)` or `Could not create the knowledge source (403)` | Your user lacks the Foundry IQ roles: *Owner* does not include the roles for these data operations | Run `assign-role.sh` ([Step 3](#step-3-give-your-user-the-foundry-iq-roles)) and wait ~1 minute |
+| `Set SearchEndpoint and StorageAccountName in appsettings.json` | The two values are still placeholders | Copy `Search Endpoint` and `Storage Account` from the deployment summary ([Step 1](#step-1-configure-appsettingsjson)) |
+| Upload fails with `ContainerNotFound` or the search host does not resolve | `SearchEndpoint` or `StorageAccountName` in `appsettings.json` belong to another deployment, or the deployment did not finish | Compare them with the deployment summary; if the deployment failed, run the deployment script again with the same parameters (it is safe to repeat) |
+| Deployment fails with `ServiceQuotaExceeded` on the search service | You used `-SearchSku free` and the subscription already has a free search service | Deploy with the default `basic`: `-SearchSku basic` |
+| `[Foundry IQ] The indexer finished with status 'transientFailure'...` | The search service identity cannot read the Blob or call the embeddings model yet (roles still propagating) | Wait a minute and run `dotnet run` again; check that the embeddings deployment exists and has quota |
+| Julie's messages recommend no product at all | `MarketingAgent` kept an older definition, for example because you answered `n` when the deployer asked whether to recreate it after changing its tools or prompt | Run `dotnet run` and answer `y` to recreate `MarketingAgent` |
+| Messages recommend products that are not in the catalog | The prompt lost the "Recommend ONLY products returned by the catalog" rule, or you changed the catalog without running the deployer again | Restore the rule; run `dotnet run` so that the edited catalog is re-indexed |
+| The e-mail bodies contain `【6:0†source】` | Julie's `CitationMarker` cleanup was removed | Restore the `CitationMarker.Replace(...)` in `WriteCampaign` and run `dotnet run` to deploy a new Julie version |
 | The answer comes back **empty** but nothing failed | `includeWorkflowOutputsInResponse` left at its default `false` | Set it to `true` in `AsAIAgent(...)` |
 | `Workflow does not support ChatProtocol` | The start node only accepts `List<ChatMessage>` | Derive the start node from `ChatProtocolExecutor`, which also handles `TurnToken` |
 | The campaign appears **twice** in one answer | An agent node forwarded its incoming messages, so the graph ran for the user turn and again for the answer | Wrap the agent inside a node, or set `ForwardIncomingMessages = false` |

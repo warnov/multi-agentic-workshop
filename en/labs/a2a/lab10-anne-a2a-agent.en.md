@@ -84,7 +84,7 @@ permission to use the model is required.
 
 ### 1. Set up the Python environment
 
-From the repository root:
+From the workshop repository root, change to `en/labs/a2a/code` before running the commands for your OS.
 
 ```bash
 python -m venv .venv
@@ -93,11 +93,16 @@ pip install -r requirements-dev.txt
 cp .env.sample .env
 ```
 
-On Windows PowerShell, activate the environment with:
+On Windows PowerShell, use Python 3.12 and install `tzdata` in the virtual environment so `zoneinfo` can resolve IANA time zones such as `UTC`:
 
 ```powershell
-.venv\Scripts\Activate.ps1
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements-dev.txt tzdata
+Copy-Item .env.sample .env
 ```
+
+Anne runs on Python and does not require the .NET SDK.
 
 Edit `.env` and set `AZURE_OPENAI_ENDPOINT` and
 `AZURE_OPENAI_DEPLOYMENT_NAME`. Set `AZURE_OPENAI_API_KEY` if using key-based

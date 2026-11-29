@@ -31,10 +31,17 @@ param(
     [string]$FabricWarehouseSqlEndpoint = "",
 
     [Parameter(Mandatory = $false, HelpMessage = "Nombre de la base de datos del Warehouse de Fabric.")]
-    [string]$FabricWarehouseDatabase = ""
+    [string]$FabricWarehouseDatabase = "",
+
+    [Parameter(Mandatory = $false, HelpMessage = "Nivel de precio del servicio Foundry IQ (Azure AI Search): free, basic (default) o standard. 'free' está limitado a un servicio por suscripción.")]
+    [ValidateSet("free", "basic", "standard")]
+    [string]$SearchSku = "basic"
 )
 
 $ErrorActionPreference = "Stop"
+
+. (Join-Path $PSScriptRoot "../dotnet-sdk.ps1")
+Assert-FoundryDotNetSdk
 
 Write-Host "Presiona Enter para default." -ForegroundColor DarkGray
 
@@ -152,7 +159,7 @@ if (-not (Test-Path $templateFile)) {
 az deployment group create `
     --resource-group $ResourceGroupName `
     --template-file $templateFile `
-    --parameters location=$Location tenantName=$TenantName fabricWarehouseSqlEndpoint=$FabricWarehouseSqlEndpoint fabricWarehouseDatabase=$FabricWarehouseDatabase fabricWarehouseConnectionString="$FabricWarehouseConnectionString" `
+    --parameters location=$Location tenantName=$TenantName searchSku=$SearchSku fabricWarehouseSqlEndpoint=$FabricWarehouseSqlEndpoint fabricWarehouseDatabase=$FabricWarehouseDatabase fabricWarehouseConnectionString="$FabricWarehouseConnectionString" `
     --name $deploymentName `
     --no-wait `
     --output none
@@ -252,7 +259,7 @@ $projectDir = Join-Path $scriptDir "../../code/api/FxContosoRetail"
 $projectDir = (Resolve-Path $projectDir).Path
 $publishDir = Join-Path $projectDir "bin/publish"
 
-$publishOutput = dotnet publish $projectDir --configuration Release --output $publishDir 2>&1
+$publishOutput = Invoke-FoundryDotNet publish $projectDir --configuration Release --output $publishDir 2>&1
 if ($LASTEXITCODE -ne 0) {
     Write-Host ""
     Write-Host "===== Detalle de error de compilación =====" -ForegroundColor Red
@@ -352,6 +359,8 @@ Write-Host "  API OrdersReporter:          $apiUrl" -ForegroundColor White
 Write-Host "  Foundry Project Endpoint:    $($outputs.foundryProjectEndpoint.value)" -ForegroundColor White
 Write-Host "  Subscription ID:             $($outputs.subscriptionId.value)" -ForegroundColor White
 Write-Host "  Resource Group:              $($outputs.resourceGroupName.value)" -ForegroundColor White
+Write-Host "  Search Service (Foundry IQ): $($outputs.searchServiceName.value) [$($outputs.searchSku.value)]" -ForegroundColor White
+Write-Host "  Search Endpoint:             $($outputs.searchEndpoint.value)" -ForegroundColor White
 if ($hasCompleteFabricConfig) {
     Write-Host "  Fabric SQL Connection:       actualizada desde parámetros" -ForegroundColor White
 }

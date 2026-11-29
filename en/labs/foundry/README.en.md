@@ -9,7 +9,7 @@ This section of the workshop covers the **reasoning and execution layer** of Con
 | Agent | Role | Description |
 |--------|-----|-------------|
 | **Anders** | Executor Agent | Receives operational action requests (such as report generation or invoice rendering) and executes them by interacting with external services such as the Azure Function `FxContosoRetail`. Type: `kind: "prompt"` with OpenAPI tool. |
-| **Julie** | Planner Agent (Workflow) | Orchestrates personalized marketing campaigns. Receives a customer segment description and executes a 5-step flow: (1) extracts the customer filter, (2) invokes **SqlAgent** to generate T-SQL, (3) executes the query against Fabric via **Function App OpenAPI**, (4) invokes **MarketingAgent** (with Web Search) to generate per-customer messages, (5) organizes the result as campaign email JSON. Type: `kind: "workflow"` with 3 tools (2 agents + 1 OpenAPI). |
+| **Julie** | Planner Agent (Workflow) | Orchestrates personalized marketing campaigns. Receives a customer segment description and executes a 5-step flow: (1) extracts the customer filter, (2) invokes **SqlAgent** to generate T-SQL, (3) executes the query against Fabric via **Function App OpenAPI**, (4) invokes **MarketingAgent** (with Web Search and the Contoso product catalog in Foundry IQ) to generate per-customer messages that recommend real products, (5) organizes the result as campaign email JSON. Type: `kind: "workflow"` with 3 tools (2 agents + 1 OpenAPI). |
 
 ### General architecture
 
@@ -25,7 +25,7 @@ The Foundry layer is located at the center of the three-layer architecture:
 └─────────────────────┘
 ```
 
-Anders and Julie agents use GPT-5.1 models deployed in Azure AI Services to reason over business information. Anders directly consumes the `FxContosoRetail` API via an OpenAPI tool. Julie orchestrates a multi-agent workflow: it uses **SqlAgent** (generates T-SQL), a **Function App** (executes SQL against Fabric via OpenAPI), and **MarketingAgent** (generates personalized messages with Web Search), coordinating everything autonomously as a `workflow`-type agent.
+Anders and Julie agents use GPT-5.1 models deployed in Azure AI Services to reason over business information. Anders directly consumes the `FxContosoRetail` API via an OpenAPI tool. Julie orchestrates a multi-agent workflow: it uses **SqlAgent** (generates T-SQL), a **Function App** (executes SQL against Fabric via OpenAPI), and **MarketingAgent** (generates personalized messages with Web Search and a product catalog served by Foundry IQ), coordinating everything autonomously as a `workflow`-type agent.
 
 ---
 
@@ -34,7 +34,7 @@ Anders and Julie agents use GPT-5.1 models deployed in Azure AI Services to reas
 | Lab | File | Description |
 |-----|---------|-------------|
 | Lab 3 | [Anders — Executor Agent](lab03-anders-executor-agent.en.md) | Create the executor agent that generates reports and interacts with Contoso Retail services. |
-| Lab 4 | [Julie — Planner Agent](lab04-julie-planner-agent.en.md) | Create the marketing campaign orchestrator agent using the workflow pattern with sub-agents (SqlAgent, MarketingAgent) and an OpenAPI tool. |
+| Lab 4 | [Julie — Planner Agent](lab04-julie-planner-agent.en.md) | Create the marketing campaign orchestrator agent using the workflow pattern with sub-agents (SqlAgent, MarketingAgent), an OpenAPI tool, Web Search and a product catalog served by Foundry IQ. |
 
 ---
 
@@ -46,7 +46,7 @@ The project offers **two deployment options** located in sibling folders under `
 
 | | Flex Consumption Option ⭐ | Classic Consumption Option |
 |---|---|---|
-| **Folder** | `setup/op-flex` | `setup/op-consumption` |
+| **Folder** | `en/labs/foundry/setup/op-flex` | [`es/labs/foundry/setup/op-consumption`](../../../es/labs/foundry/setup/op-consumption) |
 | **Plan SKU** | FC1 / FlexConsumption | Y1 / Dynamic (Consumption) |
 | **OS** | Linux | Windows |
 | **Storage authentication** | Managed Identity (no secrets) | Connection string (SharedKey) |
@@ -58,7 +58,7 @@ The project offers **two deployment options** located in sibling folders under `
 ### Prerequisites
 
 - **Azure CLI** installed and up to date ([install](https://aka.ms/installazurecli))
-- **.NET 8 SDK** installed ([download](https://dotnet.microsoft.com/download/dotnet/8.0))
+- **.NET 10 SDK (LTS)** installed ([download](https://dotnet.microsoft.com/download/dotnet/10.0)). Run `dotnet --version` from `en/labs/foundry` to confirm that the selected SDK is `10.0.xxx`.
 - **PowerShell** 7+ (all platforms). Do not use PowerShell 5.1.
 - An active **Azure subscription** where you hold **Owner**, or **Contributor** together with **User Access Administrator**. The deployment creates role assignments for the Function App managed identity, and Contributor on its own cannot create them.
 - The assigned **temporary tenant name**
@@ -101,7 +101,7 @@ Before running any deployment script, you must authenticate to Azure from the te
 
 2. **Sign in with Azure CLI:**
 
-   ```powershell
+   ```bash
    az login
    ```
 
@@ -109,13 +109,13 @@ Before running any deployment script, you must authenticate to Azure from the te
 
 3. **Verify the active subscription:**
 
-   ```powershell
+   ```bash
    az account show --output table
    ```
 
    Confirm that the displayed subscription is the correct one for the workshop. If you need to change it:
 
-   ```powershell
+   ```bash
    az account set --subscription "subscription-name-or-id"
    ```
 
@@ -129,10 +129,14 @@ Both options provision the following resources within the Resource Group `rg-con
 |---------|--------|-------------|
 | Storage Account | `stcontosoretail{suffix}` | Storage for the Function App |
 | App Service Plan | `asp-contosoretail-{suffix}` | Hosting plan (FC1 in Flex, Y1 in Consumption) |
-| Function App | `func-contosoretail-{suffix}` | Contoso Retail API (.NET 8, dotnet-isolated) |
+| Function App | `func-contosoretail-{suffix}` | Contoso Retail API (.NET 10, dotnet-isolated) |
 | AI Foundry Resource | `ais-contosoretail-{suffix}` | Unified AI Foundry resource (AI Services + project management) with GPT-5.1 model deployed |
 | AI Foundry Project | `aip-contosoretail-{suffix}` | Working project within the Foundry Resource |
+| Embeddings deployment | `embedding-deployment` | `text-embedding-3-small` model that Foundry IQ uses to vectorize the product catalog (Lab 4) |
+| Foundry IQ (Azure AI Search) | `srch-contosoretail-{suffix}` | Search service that serves the product catalog to `MarketingAgent` (Lab 4). Tier set with `-SearchSku` (default `basic`) |
+| Project connection | `foundryiq-kb-connection` | `RemoteTool` connection, with the project's managed identity, to the knowledge base (Lab 4) |
 | Blob Container | `reports` | Container for generated reports |
+| Blob Container | `knowledge` | Container for the product catalog that Foundry IQ indexes (Lab 4) |
 
 > **Note:** The `{suffix}` is a unique 5-character identifier automatically generated from your tenant name. This ensures resource names do not collide between participants.
 
@@ -149,13 +153,14 @@ Both scripts (`op-flex/deploy.ps1` and `op-consumption/deploy.ps1`) accept the s
 | `-ResourceGroupName` | No | `rg-contoso-retail` | Name of the Resource Group. |
 | `-FabricWarehouseSqlEndpoint` | No | *(empty)* | SQL endpoint of the Fabric Warehouse (no protocol, no port). Example: `xyz.datawarehouse.fabric.microsoft.com` |
 | `-FabricWarehouseDatabase` | No | *(empty)* | Name of the Fabric Warehouse database. |
+| `-SearchSku` | No | `basic` | Tier of the Foundry IQ (Azure AI Search) service used in Lab 4: `free`, `basic` or `standard`. `basic` costs about US$2.5 per day and works in any subscription; `free` costs nothing but allows only **one** free search service per subscription (the deployment fails with `ServiceQuotaExceeded` if you already have one). |
 
 #### Interactive behavior
 
 If you run the script with only `-TenantName`:
 
-```powershell
-.\deploy.ps1 -TenantName "your-temporary-tenant"
+```bash
+pwsh ./deploy.ps1 -TenantName "your-temporary-tenant"
 ```
 
 The script will prompt you interactively for the optional parameters. Press **Enter** to accept the default value shown in brackets:
@@ -180,14 +185,16 @@ If you provide only one of the two Fabric parameters, the script will prompt for
 
 If you pass all parameters via the command line, the script will not prompt for anything:
 
-```powershell
-.\deploy.ps1 `
-  -TenantName "your-temporary-tenant" `
-  -Location "eastus" `
-  -ResourceGroupName "rg-contoso-retail" `
-  -FabricWarehouseSqlEndpoint "xyz.datawarehouse.fabric.microsoft.com" `
+```bash
+pwsh ./deploy.ps1 \
+  -TenantName "your-temporary-tenant" \
+  -Location "eastus" \
+  -ResourceGroupName "rg-contoso-retail" \
+  -FabricWarehouseSqlEndpoint "xyz.datawarehouse.fabric.microsoft.com" \
   -FabricWarehouseDatabase "retail_sqldatabase_xxx"
 ```
+
+> In a PowerShell terminal, write the command on a single line (or end each line with a backtick instead of `\`).
 
 > **Note:** If you do not provide the Fabric parameters, the deployment **does not fail**. It skips configuring the SQL connection and shows a warning to configure it manually later. The SQL connection is only needed for Lab 4 (Julie) and the `SqlExecutor` Function App.
 
@@ -199,25 +206,27 @@ Modern Linux-based model with Managed Identity authentication. The Storage Accou
 
 > **Note:** The Flex Consumption SCM endpoint may take time to become available (DNS resolution). The deployment script includes retry logic and automatic wait.
 
-1. **Open a PowerShell terminal** at the root of the repository.
+1. **Open a terminal** at the root of the repository (bash, or PowerShell 7).
 
 2. **Navigate to the Flex Consumption folder:**
 
-   ```powershell
-   cd labs\foundry\setup\op-flex
+   ```bash
+   cd en/labs/foundry/setup/op-flex
    ```
 
 3. **Run the deployment script** with your tenant name (and optionally the Fabric parameters):
 
-   ```powershell
-  ric>" `
+   ```bash
+   pwsh ./deploy.ps1 \
+     -TenantName "your-temporary-tenant" \
+     -FabricWarehouseSqlEndpoint "<endpoint-sql-fabric>" \
      -FabricWarehouseDatabase "<database-warehouse>"
    ```
 
     You can also run just:
 
-    ```powershell
-    .\deploy.ps1 -TenantName "your-temporary-tenant"
+    ```bash
+    pwsh ./deploy.ps1 -TenantName "your-temporary-tenant"
     ```
 
 4. **Review the output.** When finished, the script displays the names and URLs of all created resources. Take note of these values, as you will need them in the labs.
@@ -226,29 +235,29 @@ Modern Linux-based model with Managed Identity authentication. The Storage Accou
 
 ### Option 2: Classic Consumption (`op-consumption`)
 
-Classic Windows-based model with connection string authentication. Requires a pre-created Azure Files share (included in the Bicep) to avoid race conditions. App settings include `WEBSITE_CONTENTAZUREFILECONNECTIONSTRING` and `WEBSITE_CONTENTSHARE`.
+This alternative is available in the Spanish workshop folder only. It uses .NET 10 isolated on Windows Y1; Linux Consumption does not support .NET 10. The plan uses connection string authentication and requires a pre-created Azure Files share (included in the Bicep).
 
-1. **Open a PowerShell terminal** at the root of the repository.
+1. **Open a terminal** at the root of the repository (bash, or PowerShell 7).
 
 2. **Navigate to the Consumption folder:**
 
-   ```powershell
-   cd labs\foundry\setup\op-consumption
+   ```bash
+   cd es/labs/foundry/setup/op-consumption
    ```
 
 3. **Run the deployment script** with your tenant name (and optionally the Fabric parameters):
 
-   ```powershell
-   .\deploy.ps1 `
-     -TenantName "your-temporary-tenant" `
-     -FabricWarehouseSqlEndpoint "<endpoint-sql-fabric>" `
+   ```bash
+   pwsh ./deploy.ps1 \
+     -TenantName "your-temporary-tenant" \
+     -FabricWarehouseSqlEndpoint "<endpoint-sql-fabric>" \
      -FabricWarehouseDatabase "<database-warehouse>"
    ```
 
     You can also run just:
 
-    ```powershell
-    .\deploy.ps1 -TenantName "your-temporary-tenant"
+    ```bash
+    pwsh ./deploy.ps1 -TenantName "your-temporary-tenant"
     ```
 
 4. **Review the output.** When finished, the script displays the names and URLs of all created resources.
@@ -259,7 +268,7 @@ Classic Windows-based model with connection string authentication. Requires a pr
 
 After deployment, verify that the resources were created correctly:
 
-```powershell
+```bash
 az resource list --resource-group rg-contoso-retail --output table
 ```
 
@@ -271,19 +280,13 @@ For agents to be created and executed in Azure AI Foundry, your user needs the *
 
 Run the following commands to assign the role (replace `{suffix}` with your 5-character suffix):
 
-```powershell
-# Get your user name (UPN)
-$upn = az account show --query "user.name" -o tsv
-
-# Assign the Cognitive Services User role on the AI Services resource
-az role assignment create `
-    --assignee $upn `
-    --role "Cognitive Services User" `
-    --scope "/subscriptions/$(az account show --query id -o tsv)/resourceGroups/rg-contoso-retail/providers/Microsoft.CognitiveServices/accounts/ais-contosoretail-{suffix}"
+```bash
+# Assign the Cognitive Services User role on the AI Services resource to your own user
+az role assignment create --assignee "$(az account show --query user.name -o tsv)" --role "Cognitive Services User" --scope "/subscriptions/$(az account show --query id -o tsv)/resourceGroups/rg-contoso-retail/providers/Microsoft.CognitiveServices/accounts/ais-contosoretail-{suffix}"
 ```
 
 > **Note:** If you do not know the exact resource name, you can find it with:
-> ```powershell
+> ```bash
 > az cognitiveservices account list --resource-group rg-contoso-retail --query "[].name" -o tsv
 > ```
 >
@@ -294,6 +297,19 @@ az role assignment create `
 From **Lab 4** onwards, Julie is deployed as a **hosted agent** that runs under its own Microsoft Entra identity. That identity needs the **Foundry User** role on the project to reach the `SqlAgent` and `MarketingAgent` prompt agents, and the Julie deployer creates the assignment automatically.
 
 To let it do so, your own user needs **Foundry Project Manager** at the project scope or **Owner** on the `rg-contoso-retail` resource group. If you cannot get those permissions, the deployer prints the exact `az role assignment create` command for an administrator to run.
+
+### Additional permissions for Foundry IQ (Lab 4)
+
+`MarketingAgent` recommends products from a catalog served by Foundry IQ. The Julie deployer uploads the catalog and creates the knowledge base **with your own identity**, which needs three more roles on the `rg-contoso-retail` resource group (being Owner does not include them, because they cover data operations): **Search Service Contributor**, **Search Index Data Contributor** and **Storage Blob Data Contributor**.
+
+The `setup/assign-role.sh` script assigns them together with *Cognitive Services User*:
+
+```bash
+cd en/labs/foundry/setup
+bash assign-role.sh
+```
+
+The identities of the services involved (the search service and the Foundry project) receive their roles from `main.bicep`.
 
 ---
 
@@ -323,10 +339,11 @@ labs/foundry/
     │   │       ├── Program.cs
     │   │       └── appsettings.json
     │   ├── JulieAgent/                    ← Console App: deploys the agents + chat with Julie
-    │   │   ├── Program.cs                 ← Creates SqlAgent/MarketingAgent, deploys Julie, grants RBAC
+    │   │   ├── Program.cs                 ← Creates the Toolbox and the Foundry IQ knowledge base, creates SqlAgent/MarketingAgent, deploys Julie, grants RBAC
     │   │   ├── SqlAgent.cs                ← Sub-agent: generates T-SQL from natural language
-    │   │   ├── MarketingAgent.cs           ← Sub-agent: generates messages with Web Search (Toolbox)
+    │   │   ├── MarketingAgent.cs           ← Sub-agent: generates messages with Web Search (Toolbox) and the product catalog (Foundry IQ)
     │   │   ├── db-structure.txt            ← DB DDL injected into SqlAgent
+    │   │   ├── product-catalog.md          ← Product catalog indexed by Foundry IQ
     │   │   └── appsettings.json
     │   └── JulieHosted/                   ← Julie herself (kind: hosted, Microsoft Agent Framework)
     │       ├── Program.cs                 ← Orchestration in code, Responses protocol

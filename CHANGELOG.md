@@ -9,6 +9,139 @@ This file is intentionally **English-only and not duplicated** under `en/`, `es/
 `pt/`: unlike the lab documents, it targets maintainers/architects rather than
 workshop attendees.
 
+## [Unreleased] — .NET 10 LTS
+
+- Retargeted `FxContosoRetail` in EN, ES and PT, and `JulieBackup` in PT, to
+  `net10.0`. `JulieBackup` explicitly opts into the preview APIs it already
+  consumes. Anders and the active Julie projects already targeted .NET 10.
+- Migrated `FxContosoRetail` (EN, ES, PT) from the `Microsoft.Azure.Functions.Worker.Sdk`
+  package to the `Azure.Functions.Sdk` 1.1.0 project SDK, following Microsoft's
+  migration guide: the project now uses `Sdk="Azure.Functions.Sdk/1.1.0"` and drops
+  the package reference, `OutputType` and `AzureFunctionsVersion`. The SDK always uses
+  worker indexing, so the publish output no longer contains `functions.metadata`; the
+  host asks the worker for the functions at startup. The Functions project must be
+  restored on its own (restoring only the solution skips the SDK's extension step and
+  raises warning AZFW0108), so the Codespaces guide now restores it explicitly.
+- Set the Azure Functions v4 isolated runtime to .NET 10 in all Flex templates
+  and in the Spanish classic Windows Consumption template; regenerated the
+  corresponding ARM JSON. Deployment scripts check for the .NET 10 SDK before
+  provisioning and use it to publish the Functions package.
+- Updated the shared Codespaces image and the localized installation and lab
+  guides. Anne/A2A still uses Python 3.12; its Windows setup documents `tzdata`.
+- Rewrote the commands of `setup.md` (EN, ES, PT), `README.en.md`, Labs 3 and 4 and
+  the Foundry troubleshooting guide so that they can be pasted into the default
+  Codespaces terminal (bash): PowerShell scripts are called as `pwsh ./script.ps1`,
+  multi-line commands use `\`, variables use bash syntax or are replaced by `$(...)`,
+  Windows paths became repository-relative or `/workspaces/...` paths, and the
+  code-only publish (Option B) builds the zip with `zip` instead of `Compress-Archive`.
+  The single-line commands also run unchanged in PowerShell 7. Also fixed the
+  `assign-role.sh` path in `setup.md` and a truncated command block in `README.en.md`.
+- Cleaned up examples and output: Julie's chat no longer prints the `[DEBUG]` dump of the
+  response JSON (EN) and, in all three languages, prints the error message when a response
+  has one; the English `AndersAgent/appsettings.json` and the three
+  `local.settings.json.example` use `<suffix>` placeholders instead of real values.
+
+Verified locally: all three Release solutions built with an isolated .NET 10
+SDK and runtime. All three Functions packages contained the host files, the
+extension payload (`extensions.json`) and `.azurefunctions`. Under Functions Core Tools
+4.6.0 on Windows, the output built with the old SDK and the one built with
+`Azure.Functions.Sdk` served the same seven functions with the same responses
+(greeting, OpenAPI, Swagger UI and request validation); on Linux the new SDK was
+verified to publish the same layout in all three languages. All four Bicep
+templates compiled, and all 13 A2A tests passed with Python 3.12 and `tzdata`.
+Afterwards, in a GitHub Codespace created from the branch (Linux, .NET 10), the
+`deploy.ps1` deployment completed and Lab 4 ran end to end: the knowledge base indexed
+the catalog in 10 chunks, Julie was deployed as a hosted agent, and the campaign
+recommended real catalog products with their prices. The deployed Function App
+(.NET 10 on Flex Consumption, built with `Azure.Functions.Sdk`) answers over HTTP
+(`HelloWorld` returns `Hello World!`). Not verified yet: `SqlExecutor` against a real
+Fabric SQL endpoint (the run used demo data because Fabric SQL was not configured).
+
+## [Foundry IQ] — 2026-11-26: product catalog knowledge base for `MarketingAgent`
+
+Adds **Foundry IQ** (the new name of Azure AI Search) to Lab 4 as an integral part
+of the flow, not as an optional challenge: `MarketingAgent` now recommends real
+Contoso products, with prices, instead of ending every message with a generic
+"visit our catalog". Applied identically across `en/`, `es/`, `pt/`.
+
+### Added
+
+- **Infrastructure (`main.bicep`, `deploy.ps1`, `deployFromAzure.ps1`; `op-consumption`
+  too in `es/`)**: a search service `srch-contosoretail-{suffix}`, an
+  `embedding-deployment` (`text-embedding-3-small`), a `knowledge` blob container, a
+  project connection `foundryiq-kb-connection` (`RemoteTool`, project managed identity)
+  and three role assignments: *Storage Blob Data Reader* and *Cognitive Services User*
+  for the search service identity, *Search Index Data Reader* for the project identity.
+  No keys are used anywhere. The tier is the new **`searchSku`** parameter
+  (`-SearchSku` in the scripts), `basic` by default: `free` allows one service per
+  subscription and fails with `ServiceQuotaExceeded` when the subscription already has one.
+- **`JulieAgent/Program.cs`**: an idempotent step, run on every execution, uploads
+  `product-catalog.md`, creates the knowledge source and the knowledge base through the
+  generally available REST contract (`api-version=2026-10-01`), re-runs the generated
+  indexer and waits for it. It talks to Search and Storage with plain `HttpClient` and an
+  Entra token, so no new package is needed. A missing role produces a message with the
+  exact roles to assign.
+- **`JulieAgent/product-catalog.md`**: the catalog, with one section per `CategoryName` of
+  the sample database that customers actually buy (*Road Bikes*, *Helmets*, *Camping
+  Stoves*, *Wheels*...) and its list prices. The file is identical in the three languages.
+- **`appsettings.json` (`JulieAgent`)**: `SearchEndpoint` and `StorageAccountName`.
+- **`assign-role.sh`**: also assigns *Search Service Contributor*, *Search Index Data
+  Contributor* and *Storage Blob Data Contributor* to the user on the resource group.
+  Owner does not include these data-plane roles.
+- **Lab 4 documentation**: a *Knowledge Bases (Foundry IQ)* concept, a full
+  *Foundry IQ: how MarketingAgent knows the product catalog* section, and two steps:
+  *Step 3: Give your user the Foundry IQ roles* and *Step 6: Explore the
+  knowledge base*. Also updated `README`, `setup.md`, `codespaces-setup.md` and the
+  root `readme.md` of each language.
+
+### Changed
+
+- **`MarketingAgent`** now has two MCP tools: Web Search (Toolbox) and the catalog
+  (`McpTool` + `ProjectConnectionId` + `AsProjectTool`). Its prompt maps the customer's
+  category to events and tells the agent to recommend **only** products returned by the
+  catalog; a category without products produces a message with no invented product.
+  `GetAgentDefinition` takes two extra arguments (the knowledge base MCP endpoint and the
+  connection name).
+- **`JulieHosted/Program.cs`**: `WriteCampaign` removes the citation markers
+  (`【6:0†source】`) from each message body. The model writes them inline even when the prompt
+  forbids it, so the guarantee lives in code, where Julie already owns the output format.
+- **Deployments on the Foundry account are chained** (project → GPT → embeddings) to avoid
+  `RequestConflict` between concurrent operations on the same account.
+- **`deploy.ps1` now runs on Linux/macOS** (GitHub Codespaces, Cloud Shell) as well as on
+  Windows. Two Windows-only constructs stopped it: the three `Join-Path $env:TEMP ...`
+  calls (suffix calculation and the Function zip) became
+  `Join-Path ([System.IO.Path]::GetTempPath()) ...`, because `$env:TEMP` is only defined on
+  Windows and the script stopped right after creating the Resource Group with
+  `Cannot bind argument to parameter 'Path' because it is null`; and the zip of the
+  Function App is now built with `[System.IO.Compression.ZipFile]::CreateFromDirectory`
+  instead of `Compress-Archive -Path "$publishDir\*"`: the backslash is a literal
+  character on Linux, and even with a valid path the wildcard skips dot-folders such as
+  `.azurefunctions`, which Flex Consumption requires (`deployFromAzure.ps1` already worked
+  around this). Verified by running the four `deploy.ps1` files under PowerShell 7 on
+  Ubuntu with a stubbed `az`/`dotnet`, and the zip layout on Windows.
+
+### Design decisions
+
+- **`minimal` retrieval reasoning effort and `extractiveData` output.** The agent's own
+  model already plans the queries, so no planning model is deployed or authorized. At the
+  time of writing `gpt-5.1` was not among the models accepted by a knowledge base on the
+  GA contract. A `minimal` knowledge base accepts search *intents*, not chat messages.
+- **The knowledge source is created without a chat completion model**, which avoids
+  coupling the ingestion to the GPT model name. `contentExtractionMode` is `minimal`.
+- **Infrastructure in Bicep, data-plane objects in code**, same split as the Toolbox. The
+  names of the container, knowledge base and connection exist in both places and must
+  match.
+- **Cost**: Search is the only new billable resource (`basic` is about US$2.5/day).
+- **Not used on purpose**: Web IQ (access conditions are not universal) and Fabric IQ /
+  Work IQ (outside the Foundry labs).
+
+### Verified
+
+Deployed end to end with `deploy.ps1 -SearchSku basic` in a clean resource group: Bicep,
+catalog indexing (11 chunks from a Windows checkout, 10 from a Linux checkout), project connection, `MarketingAgent` with both tools, hosted
+Julie and a full campaign. Re-running `JulieAgent` was verified to be idempotent.
+Latency per message with both tools is about 15–25 s.
+
 ## [V2-FY27] — 2026-09-23: Julie hosted agent + Toolbox/Web Search/MCP migration
 
 This entry covers the branch `V2-FY27`, which evolves **Lab 4 (Julie)** and, as a

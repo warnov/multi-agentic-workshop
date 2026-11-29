@@ -47,6 +47,18 @@ var modelDeployment = config["ModelDeploymentName"]
 // É configurada em appsettings.json quando a função estiver implantada.
 var functionAppBaseUrl = config["FunctionAppBaseUrl"];
 
+// Foundry IQ (catálogo de produtos): o serviço de busca e a storage account vêm do
+// main.bicep. São obrigatórios porque o MarketingAgent sempre recomenda produtos do catálogo.
+var searchEndpoint = config["SearchEndpoint"]?.TrimEnd('/');
+var storageAccountName = config["StorageAccountName"];
+if (string.IsNullOrWhiteSpace(searchEndpoint) || searchEndpoint.Contains('<')
+    || string.IsNullOrWhiteSpace(storageAccountName) || storageAccountName.Contains('<'))
+{
+    throw new InvalidOperationException(
+        "Configure SearchEndpoint e StorageAccountName em appsettings.json (substitua <suffix>). " +
+        "Se sua infraestrutura foi implantada antes de o Foundry IQ ser adicionado, execute o deploy.ps1 novamente: ele cria o serviço de busca.");
+}
+
 // --- Carregar estrutura do banco de dados ---
 var dbStructurePath = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "db-structure.txt");
 if (!File.Exists(dbStructurePath))
@@ -191,9 +203,228 @@ catch (ClientResultException ex) when (ex.Status == 404)
 // versão nova do toolbox nunca exige tocar ou recompilar o MarketingAgent.
 var marketingToolboxEndpoint = new Uri($"{foundryEndpoint}/toolboxes/{marketingToolboxName}/mcp?api-version=v1");
 
+// =====================================================================
+//  Foundry IQ: a base de conhecimento do catálogo de produtos usada pelo MarketingAgent
+//
+//  O Foundry IQ (Azure AI Search) hospeda o catálogo. Como o Toolbox, sua
+//  knowledge source e sua knowledge base são objetos de data-plane, criados
+//  aqui com chamadas idempotentes. O main.bicep fornece o serviço, o container,
+//  o deployment de embeddings, as roles e a conexão do projeto.
+// =====================================================================
+
+const string knowledgeSourceName = "contoso-catalog-ks";
+const string knowledgeBaseName = "contoso-catalog-kb";                // mesmo nome do main.bicep
+const string knowledgeBaseConnectionName = "foundryiq-kb-connection"; // mesmo nome do main.bicep
+const string knowledgeContainerName = "knowledge";                    // mesmo nome do main.bicep
+const string catalogBlobName = "product-catalog.md";
+const string embeddingDeploymentName = "embedding-deployment";
+const string embeddingModelName = "text-embedding-3-small";
+const string searchApiVersion = "2026-10-01"; // contrato de disponibilidade geral (GA)
+const string searchScope = "https://search.azure.com/.default";
+
+var iqSubscriptionId = config["SubscriptionId"];
+var iqResourceGroup = config["ResourceGroupName"];
+if (string.IsNullOrWhiteSpace(iqSubscriptionId) || iqSubscriptionId.StartsWith('<')
+    || string.IsNullOrWhiteSpace(iqResourceGroup) || iqResourceGroup.StartsWith('<'))
+{
+    throw new InvalidOperationException("Configure SubscriptionId e ResourceGroupName em appsettings.json: o Foundry IQ precisa deles para chegar à storage account.");
+}
+var foundryAccountName = new Uri(foundryEndpoint).Host.Split('.')[0];
+
+var iqCredential = new DefaultAzureCredential();
+using var iqHttp = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+
+async Task<HttpResponseMessage> IqSendAsync(
+    HttpMethod method, string url, string scope, HttpContent? content = null, params (string Name, string Value)[] headers)
+{
+    var token = await iqCredential.GetTokenAsync(new TokenRequestContext([scope]), default);
+    using var request = new HttpRequestMessage(method, url) { Content = content };
+    request.Headers.Authorization = new("Bearer", token.Token);
+    foreach (var (name, value) in headers) request.Headers.Add(name, value);
+    return await iqHttp.SendAsync(request);
+}
+
+async Task IqEnsureSuccessAsync(HttpResponseMessage response, string action)
+{
+    if (response.IsSuccessStatusCode) return;
+
+    var body = await response.Content.ReadAsStringAsync();
+    var hint = response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
+        ? " Seu usuário precisa de 'Search Service Contributor', 'Search Index Data Contributor' e 'Storage Blob Data Contributor' no grupo de recursos. " +
+          "Execute o assign-role.sh (pasta setup) e aguarde ~1 minuto, ou: az role assignment create --assignee <seu-usuario> " +
+          $"--role \"<role>\" --scope /subscriptions/{iqSubscriptionId}/resourceGroups/{iqResourceGroup}"
+        : "";
+    throw new InvalidOperationException($"[Foundry IQ] Não foi possível {action} ({(int)response.StatusCode}): {body}{hint}");
+}
+
+StringContent IqJson(object value) => new(JsonSerializer.Serialize(value), Encoding.UTF8, "application/json");
+
+async Task EnsureKnowledgeBaseAsync()
+{
+    // 1) Enviar o catálogo ao container criado pelo main.bicep.
+    var catalogPath = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "product-catalog.md");
+    if (!File.Exists(catalogPath))
+        catalogPath = Path.Combine(Directory.GetCurrentDirectory(), "product-catalog.md");
+    if (!File.Exists(catalogPath))
+        throw new FileNotFoundException("O arquivo product-catalog.md não foi encontrado. Verifique se ele existe na pasta raiz do projeto JulieAgent.");
+
+    var catalogBytes = await File.ReadAllBytesAsync(catalogPath);
+    Console.WriteLine($"[Foundry IQ] Enviando '{catalogBlobName}' ({catalogBytes.Length} bytes) para {storageAccountName}/{knowledgeContainerName}...");
+    var blobContent = new ByteArrayContent(catalogBytes);
+    blobContent.Headers.ContentType = new("text/markdown");
+    using (var blobResponse = await IqSendAsync(
+        HttpMethod.Put,
+        $"https://{storageAccountName}.blob.core.windows.net/{knowledgeContainerName}/{catalogBlobName}",
+        "https://storage.azure.com/.default",
+        blobContent,
+        ("x-ms-version", "2023-11-03"), ("x-ms-blob-type", "BlockBlob")))
+    {
+        await IqEnsureSuccessAsync(blobResponse, "enviar o catálogo");
+    }
+
+    // 2) Knowledge source: aponta para o container. O Foundry IQ gera o data source,
+    //    o skillset (chunking + embeddings), o índice e o indexer. O serviço de busca lê
+    //    os blobs com sua própria managed identity (connection string 'ResourceId=': sem chaves).
+    var storageResourceId = $"/subscriptions/{iqSubscriptionId}/resourceGroups/{iqResourceGroup}"
+                          + $"/providers/Microsoft.Storage/storageAccounts/{storageAccountName}";
+    var sourceDefinition = new
+    {
+        name = knowledgeSourceName,
+        kind = "azureBlob",
+        description = "Contoso product catalog",
+        azureBlobParameters = new
+        {
+            connectionString = $"ResourceId={storageResourceId};",
+            containerName = knowledgeContainerName,
+            isADLSGen2 = false,
+            ingestionParameters = new
+            {
+                networkAccessMode = "public",
+                contentExtractionMode = "minimal",
+                embeddingModel = new
+                {
+                    kind = "azureOpenAI",
+                    azureOpenAIParameters = new
+                    {
+                        resourceUri = $"https://{foundryAccountName}.cognitiveservices.azure.com/",
+                        deploymentId = embeddingDeploymentName,
+                        modelName = embeddingModelName
+                    }
+                }
+            }
+        }
+    };
+
+    Console.WriteLine($"[Foundry IQ] Criando/atualizando a knowledge source '{knowledgeSourceName}'...");
+    string indexerName, indexName;
+    using (var sourceResponse = await IqSendAsync(
+        HttpMethod.Put,
+        $"{searchEndpoint}/knowledgesources/{knowledgeSourceName}?api-version={searchApiVersion}",
+        searchScope,
+        IqJson(sourceDefinition),
+        ("Prefer", "return=representation")))
+    {
+        await IqEnsureSuccessAsync(sourceResponse, "criar a knowledge source");
+        using var sourceJson = JsonDocument.Parse(await sourceResponse.Content.ReadAsStringAsync());
+        var created = sourceJson.RootElement.GetProperty("azureBlobParameters").GetProperty("createdResources");
+        indexerName = created.GetProperty("indexer").GetString()!;
+        indexName = created.GetProperty("index").GetString()!;
+    }
+
+    // 3) Indexar o catálogo. Uma knowledge source nova inicia seu indexer sozinha, mas também
+    //    se solicita uma execução para que um catálogo editado entre execuções seja sempre
+    //    reprocessado (409 só significa que já há uma execução em andamento).
+    var requestedAt = DateTimeOffset.UtcNow.AddSeconds(-5);
+    using (var runResponse = await IqSendAsync(
+        HttpMethod.Post,
+        $"{searchEndpoint}/indexers('{indexerName}')/search.run?api-version={searchApiVersion}",
+        searchScope,
+        new StringContent("")))
+    {
+        if (runResponse.StatusCode != HttpStatusCode.Conflict)
+            await IqEnsureSuccessAsync(runResponse, "executar o indexer");
+    }
+
+    Console.WriteLine("[Foundry IQ] Indexando o catálogo (chunking + embeddings)...");
+    var indexed = false;
+    for (var attempt = 1; attempt <= 60 && !indexed; attempt++)
+    {
+        await Task.Delay(TimeSpan.FromSeconds(5));
+        using var statusResponse = await IqSendAsync(
+            HttpMethod.Get,
+            $"{searchEndpoint}/indexers('{indexerName}')/search.status?api-version={searchApiVersion}",
+            searchScope);
+        await IqEnsureSuccessAsync(statusResponse, "ler o status do indexer");
+
+        using var statusJson = JsonDocument.Parse(await statusResponse.Content.ReadAsStringAsync());
+        if (!statusJson.RootElement.TryGetProperty("lastResult", out var lastResult) || lastResult.ValueKind != JsonValueKind.Object)
+            continue;
+
+        var state = lastResult.GetProperty("status").GetString();
+        var finishedAt = lastResult.TryGetProperty("endTime", out var endTime) && endTime.ValueKind == JsonValueKind.String
+            ? endTime.GetDateTimeOffset()
+            : (DateTimeOffset?)null;
+
+        if (finishedAt is null || finishedAt < requestedAt)
+        {
+            Console.WriteLine($"[Foundry IQ] Indexer {state}... ({attempt}/60)");
+            continue;
+        }
+
+        if (state != "success")
+        {
+            var errorMessage = lastResult.TryGetProperty("errorMessage", out var message) ? message.GetString() : "sem detalhes";
+            throw new InvalidOperationException($"[Foundry IQ] O indexer terminou com status '{state}': {errorMessage}");
+        }
+
+        indexed = true;
+    }
+
+    if (!indexed)
+        throw new TimeoutException("[Foundry IQ] Tempo esgotado esperando o indexer terminar.");
+
+    using (var countResponse = await IqSendAsync(
+        HttpMethod.Get,
+        $"{searchEndpoint}/indexes('{indexName}')/docs/$count?api-version={searchApiVersion}",
+        searchScope))
+    {
+        await IqEnsureSuccessAsync(countResponse, "contar os chunks indexados");
+        Console.WriteLine($"[Foundry IQ] Catálogo indexado: {(await countResponse.Content.ReadAsStringAsync()).Trim()} chunks.");
+    }
+
+    // 4) Knowledge base: o que o agente consulta. O reasoning effort 'minimal' não precisa de
+    //    um modelo de chat (o próprio modelo do agente já planeja as consultas) e retorna as
+    //    passagens correspondentes do catálogo com suas referências.
+    var baseDefinition = new
+    {
+        name = knowledgeBaseName,
+        description = "Contoso Retail product catalog with product names, prices and descriptions: "
+                    + "bikes, frames, components, cycling clothing and accessories, camping and hiking gear.",
+        knowledgeSources = new[] { new { name = knowledgeSourceName } },
+        retrievalReasoningEffort = new { kind = "minimal" },
+        outputMode = "extractiveData"
+    };
+
+    Console.WriteLine($"[Foundry IQ] Criando/atualizando a knowledge base '{knowledgeBaseName}'...");
+    using var baseResponse = await IqSendAsync(
+        HttpMethod.Put,
+        $"{searchEndpoint}/knowledgebases/{knowledgeBaseName}?api-version={searchApiVersion}",
+        searchScope,
+        IqJson(baseDefinition));
+    await IqEnsureSuccessAsync(baseResponse, "criar a knowledge base");
+    Console.WriteLine($"[Foundry IQ] Knowledge base '{knowledgeBaseName}' pronta.");
+}
+
+await EnsureKnowledgeBaseAsync();
+
+// Endpoint MCP da knowledge base. Os agentes chegam a ele pela conexão do projeto
+// criada pelo main.bicep (RemoteTool + managed identity do projeto).
+var knowledgeBaseMcpEndpoint = new Uri($"{searchEndpoint}/knowledgebases/{knowledgeBaseName}/mcp?api-version={searchApiVersion}");
+
 // Criar os dois subagentes de prompt que Julie orquestra
 await EnsureAgent(SqlAgent.Name, SqlAgent.GetAgentDefinition(modelDeployment, dbStructure, openApiSpecJson));
-await EnsureAgent(MarketingAgent.Name, MarketingAgent.GetAgentDefinition(modelDeployment, marketingToolboxEndpoint));
+await EnsureAgent(MarketingAgent.Name, MarketingAgent.GetAgentDefinition(
+    modelDeployment, marketingToolboxEndpoint, knowledgeBaseMcpEndpoint, knowledgeBaseConnectionName));
 
 // =====================================================================
 //  Julie: agente hospedado implantado a partir do código-fonte
@@ -433,6 +664,8 @@ while (true)
 
         Console.WriteLine();
         Console.WriteLine($"  [Status] {response.Status}");
+        if (response.Error is not null)
+            Console.WriteLine($"  [Error] {response.Error.Message}");
 
         var outputText = response.GetOutputText();
         if (!string.IsNullOrEmpty(outputText))

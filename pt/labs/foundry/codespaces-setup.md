@@ -9,7 +9,7 @@ Esta seção do workshop cobre a **camada de raciocínio e execução** da arqui
 | Agente | Papel | Descrição |
 |--------|-------|-----------|
 | **Anders** | Executor Agent | Recebe solicitações de ações operacionais (como geração de relatórios ou renderização de pedidos) e as executa interagindo com serviços externos como a Azure Function `FxContosoRetail`. Tipo: `kind: "prompt"` com ferramenta OpenAPI. |
-| **Julie** | Planner Workflow | Orquestra campanhas de marketing personalizadas. Recebe uma descrição de segmento de clientes e executa um fluxo de 5 etapas: (1) extrai o filtro de clientes, (2) chama o **SqlAgent** para gerar T-SQL, (3) executa a consulta no Fabric via **Function App OpenAPI**, (4) chama o **MarketingAgent** (com Web Search) para gerar mensagens por cliente, (5) organiza o resultado como JSON de campanha de e-mails. Tipo: `kind: "workflow"` com 3 ferramentas (2 agentes + 1 OpenAPI). |
+| **Julie** | Planner Workflow | Orquestra campanhas de marketing personalizadas. Recebe uma descrição de segmento de clientes e executa um fluxo de 5 etapas: (1) extrai o filtro de clientes, (2) chama o **SqlAgent** para gerar T-SQL, (3) executa a consulta no Fabric via **Function App OpenAPI**, (4) chama o **MarketingAgent** (com Web Search e o catálogo de produtos da Contoso no Foundry IQ) para gerar mensagens por cliente que recomendam produtos reais, (5) organiza o resultado como JSON de campanha de e-mails. Tipo: `kind: "workflow"` com 3 ferramentas (2 agentes + 1 OpenAPI). |
 
 ### Arquitetura geral
 
@@ -25,7 +25,7 @@ A camada Foundry está no centro da arquitetura de três camadas:
 └─────────────────────┘
 ```
 
-Os agentes Anders e Julie utilizam modelos GPT-5.1 implantados no Azure AI Services para raciocinar sobre as informações do negócio. Anders consome diretamente a API `FxContosoRetail` via ferramenta OpenAPI. Julie orquestra um workflow multi-agente: usa o **SqlAgent** (gera T-SQL), uma **Function App** (executa o SQL no Fabric via OpenAPI) e o **MarketingAgent** (gera mensagens personalizadas com Web Search), coordenando tudo de forma autônoma como um agente do tipo `workflow`.
+Os agentes Anders e Julie utilizam modelos GPT-5.1 implantados no Azure AI Services para raciocinar sobre as informações do negócio. Anders consome diretamente a API `FxContosoRetail` via ferramenta OpenAPI. Julie orquestra um workflow multi-agente: usa o **SqlAgent** (gera T-SQL), uma **Function App** (executa o SQL no Fabric via OpenAPI) e o **MarketingAgent** (gera mensagens personalizadas com Web Search e um catálogo de produtos servido pelo Foundry IQ), coordenando tudo de forma autônoma como um agente do tipo `workflow`.
 
 ---
 
@@ -43,7 +43,7 @@ O GitHub Codespaces fornece um ambiente de desenvolvimento completo na nuvem, pr
 
 | Ferramenta | Pré-instalada |
 |---|---|
-| .NET 8 SDK | ✅ |
+| SDK do .NET 10 (LTS) | ✅ |
 | Azure CLI (versão mais recente) | ✅ |
 | PowerShell 7+ | ✅ |
 | C# Dev Kit (extensão VS Code) | ✅ |
@@ -78,12 +78,15 @@ O GitHub Codespaces fornece um ambiente de desenvolvimento completo na nuvem, pr
 
 ### Passo 3: Verificar se o ambiente está pronto
 
+> **Reutilizando um Codespace?** Execute **Codespaces: Rebuild Container** na paleta de comandos para carregar a imagem do .NET 10. No Azure Cloud Shell, verifique primeiro o SDK instalado a partir da pasta do Foundry; se o .NET 10 não estiver disponível, use o Codespaces ou o ambiente local.
+
 Abra o terminal integrado com <kbd>Ctrl</kbd>+<kbd>`</kbd> (ou **Terminal → New Terminal**) e execute os três comandos abaixo para confirmar que tudo está instalado:
 
 ```bash
+cd pt/labs/foundry
 dotnet --version
 ```
-Você deve ver algo como `8.0.xxx`.
+Você deve ver algo como `10.0.xxx`.
 
 ```bash
 az version
@@ -98,8 +101,12 @@ Você deve ver `PowerShell 7.x.x`.
 Se os três responderem corretamente, restaure as dependências .NET do workshop:
 
 ```bash
-dotnet restore pt/labs/foundry/code/workshop-multi-agentic.sln
+dotnet restore code/workshop-multi-agentic.sln
+dotnet restore code/api/FxContosoRetail/FxContosoRetail.csproj
+cd ../../..
 ```
+
+O segundo comando restaura a Function App separadamente: o `Azure.Functions.Sdk` prepara as extensões do Functions somente quando esse projeto é restaurado diretamente, não por meio da solução.
 
 O ambiente está pronto para os próximos passos.
 
@@ -213,7 +220,9 @@ Em seguida, verá o progresso da implantação recurso a recurso:
   ✅ Código publicado com sucesso.
 ```
 
-O processo completo leva entre **5 e 10 minutos**.
+O processo completo leva entre **5 e 10 minutos**. Criar o serviço de busca (Foundry IQ, usado pelo Lab 4) é a parte mais lenta e pode levar alguns minutos a mais.
+
+> 💰 **Camada do serviço de busca.** O script cria um serviço Foundry IQ (Azure AI Search) para o catálogo de produtos do Lab 4. Por padrão usa a camada `basic` (cerca de US$ 2,5 por dia enquanto existir). Para escolher outra, informe `-SearchSku`: `./deployFromAzure.ps1 -SearchSku free`. A camada `free` não tem custo, mas permite apenas **um** por assinatura: se você já tiver um, a implantação falha com `ServiceQuotaExceeded`. Apague o grupo de recursos ao terminar o workshop.
 
 > 👁️ **Anote a saída final!** Ao terminar, o script exibe os nomes e URLs de todos os recursos criados. Você precisará desses valores para configurar os agentes nos próximos passos.
 
@@ -226,10 +235,12 @@ Ao finalizar, anote estes valores da saída do script:
 | Output do script | Descrição | Onde é usado |
 |---|---|---|
 | `Sufixo único` | 5 caracteres, ex: `ab3f2` | Para identificar seus recursos no Azure |
+| `Storage Account` | Nome da storage account | `appsettings.json` de Julie (catálogo de produtos) |
 | `Function App Base URL` | URL base da API | `appsettings.json` de Anders e Julie |
 | `Foundry Project Endpoint` | Endpoint do projeto Foundry | `appsettings.json` de Anders e Julie |
 | `Subscription ID` | ID da assinatura | `appsettings.json` de Julie (RBAC) |
 | `Resource Group` | Nome do grupo de recursos | `appsettings.json` de Julie (RBAC) |
+| `Search Endpoint` | URL do serviço de busca do Foundry IQ | `appsettings.json` de Julie (catálogo de produtos) |
 
 ---
 
@@ -277,6 +288,8 @@ Aguarde **1 minuto** para que a permissão se propague antes de executar os agen
 
 > **Nota:** Se receber um erro `RoleAssignmentExists`, a função já foi atribuída automaticamente pelo script de implantação. Pode continuar.
 
+> **Foundry IQ (Lab 4).** O mesmo script também atribui *Search Service Contributor*, *Search Index Data Contributor* e *Storage Blob Data Contributor* em `rg-contoso-retail`. O deployer da Julie usa a sua identidade para enviar o catálogo de produtos e criar a base de conhecimento do Foundry IQ, e ser Owner não inclui essas funções de dados.
+
 > **Agentes hospedados (Lab 4).** A Julie é implantada como agente hospedado e executa com a sua própria identidade do Microsoft Entra, que precisa da função **Foundry User** no projeto. O deployer da Julie cria essa atribuição para você, então o seu próprio usuário deve ter **Foundry Project Manager** no escopo do projeto ou **Owner** em `rg-contoso-retail`. Se não conseguir, o deployer imprime o comando `az role assignment create` exato para que um administrador o execute.
 
 ---
@@ -295,11 +308,12 @@ O resultado deve incluir estes recursos:
 | ------------------- | ------------------------------- | --------- |
 | Storage Account     | `stcontosoretail{suffix}`       | Armazenamento para a Function App |
 | App Service Plan    | `asp-contosoretail-{suffix}`    | Plano de hospedagem Flex Consumption |
-| Function App        | `func-contosoretail-{suffix}`   | API da Contoso Retail (.NET 8, dotnet-isolated) |
+| Function App        | `func-contosoretail-{suffix}`   | API da Contoso Retail (.NET 10, dotnet-isolated) |
 | AI Foundry Resource | `ais-contosoretail-{suffix}`    | AI Services + projetos Foundry com GPT-5.1 |
 | AI Foundry Project  | `aip-contosoretail-{suffix}`    | Projeto de trabalho no Foundry |
+| Serviço de busca (Foundry IQ) | `srch-contosoretail-{suffix}` | Serve o catálogo de produtos ao `MarketingAgent` (Lab 4) |
 
-> **Nota:** O Toolbox de Web Search usado pelo `MarketingAgent` não aparece aqui: não é um recurso ARM, é criado automaticamente ao executar o `JulieAgent` (chamada de data-plane, assim como a criação de agentes).
+> **Nota:** O Toolbox de Web Search e a base de conhecimento do Foundry IQ usados pelo `MarketingAgent` não aparecem aqui: não são recursos ARM, são criados automaticamente ao executar o `JulieAgent` (chamada de data-plane, assim como a criação de agentes).
 
 > **Nota:** O `{suffix}` é um identificador único de 5 caracteres gerado automaticamente a partir do ID da sua assinatura. Isso garante que os nomes dos recursos não colidam entre participantes.
 
@@ -345,7 +359,7 @@ labs/foundry/
 │   │   ├── storage-rbac.bicep
 │   │   ├── deploy.ps1                     ← Script para máquina local (Windows/macOS/Linux)
 │   │   └── deployFromAzure.ps1            ← Script para Codespaces / Azure Cloud Shell
-│   └── op-consumption/                    ← Opção clássica (Consumption Y1 / Windows)
+│   └── op-consumption/                    ← Opção clássica (Consumption Y1 / Windows; disponível em es/)
 │       ├── main.bicep
 │       ├── storage-rbac.bicep
 │       └── deploy.ps1
@@ -362,9 +376,9 @@ labs/foundry/
     │   │       ├── Program.cs
     │   │       └── appsettings.json
     │   ├── JulieAgent/                    ← Console App: implanta os agentes + chat com Julie
-    │   │   ├── Program.cs                 ← Cria SqlAgent/MarketingAgent, implanta Julie, concede RBAC
+    │   │   ├── Program.cs                 ← Cria o Toolbox e a base de conhecimento do Foundry IQ, cria SqlAgent/MarketingAgent, implanta Julie, concede RBAC
     │   │   ├── SqlAgent.cs                ← Sub-agente: gera T-SQL a partir de linguagem natural
-    │   │   ├── MarketingAgent.cs          ← Sub-agente: gera mensagens com Web Search (Toolbox)
+    │   │   ├── MarketingAgent.cs          ← Sub-agente: gera mensagens com Web Search (Toolbox) e o catálogo de produtos (Foundry IQ)
     │   │   ├── db-structure.txt           ← DDL do BD injetado no SqlAgent
     │   │   └── appsettings.json
     │   └── JulieHosted/                   ← A própria Julie (kind: hosted, Microsoft Agent Framework)
@@ -388,7 +402,7 @@ labs/foundry/
 | Lab   | Arquivo                                                   | Descrição                                                    |
 | ----- | --------------------------------------------------------- | ------------------------------------------------------------ |
 | Lab 3 | [Anders — Executor Agent](lab03-anders-executor-agent.md) | Criar o agente executor que gera relatórios e interage com os serviços da Contoso Retail. |
-| Lab 4 | [Julie — Planner Agent](lab04-julie-planner-agent.md)     | Criar o agente orquestrador de campanhas de marketing usando o padrão workflow com sub-agentes (SqlAgent, MarketingAgent) e ferramenta OpenAPI. |
+| Lab 4 | [Julie — Planner Agent](lab04-julie-planner-agent.md)     | Criar o agente orquestrador de campanhas de marketing usando o padrão workflow com sub-agentes (SqlAgent, MarketingAgent), ferramenta OpenAPI, Web Search e um catálogo de produtos servido pelo Foundry IQ. |
 
 ---
 

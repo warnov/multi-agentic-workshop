@@ -60,9 +60,9 @@ Para que Anders possa interagir com a API da Contoso Retail, definiremos uma **O
 
 | Ferramenta | Descrição | Download |
 |------------|-----------|----------|
-| **.NET 8 SDK** | Compilar e executar a Function App e o agente Anders | [Baixar](https://dotnet.microsoft.com/download/dotnet/8.0) |
+| **SDK do .NET 10 (LTS)** | Compilar e executar a Function App e o agente Anders | [Baixar](https://dotnet.microsoft.com/download/dotnet/10.0) |
 | **Azure CLI** | Autenticar no Azure, implantar recursos e atribuir roles RBAC | [Instalar](https://learn.microsoft.com/cli/azure/install-azure-cli) |
-| **Azure Functions Core Tools** | Publicar a Function App no Azure (opção recomendada) | [Instalar](https://learn.microsoft.com/azure/azure-functions/functions-run-local#install-the-azure-functions-core-tools) |
+| **Azure Functions Core Tools v4 (versão atual)** | Testar localmente ou publicar a Function App diretamente | [Instalar](https://learn.microsoft.com/azure/azure-functions/functions-run-local#install-the-azure-functions-core-tools) |
 | **PowerShell 7+** | Executar scripts de implantação. **Requerido em todos os SOs** (incluindo Windows). Não use PowerShell 5.1. | [Instalar](https://learn.microsoft.com/powershell/scripting/install/installing-powershell) · Windows: `winget install Microsoft.PowerShell` |
 | **Git** | Clonar o repositório do workshop | [Baixar](https://git-scm.com/downloads) |
 
@@ -73,9 +73,9 @@ Para que Anders possa interagir com a API da Contoso Retail, definiremos uma **O
 > ```
 
 > [!TIP]
-> No **macOS**, você pode instalar as ferramentas com Homebrew:
+> No **macOS**, use o [instalador do .NET 10](https://dotnet.microsoft.com/download/dotnet/10.0) e instale as demais ferramentas com Homebrew:
 > ```bash
-> brew install dotnet-sdk azure-cli azure-functions-core-tools@4 powershell git
+> brew install azure-cli azure-functions-core-tools@4 powershell git
 > ```
 
 > [!TIP]
@@ -102,17 +102,17 @@ Seu usuário precisa do role **Cognitive Services User** sobre o recurso de AI S
 
 Execute os seguintes comandos (substitua `{suffix}` pelo seu sufixo de 5 caracteres):
 
-```powershell
+```bash
 # 1. Obter seu nome de usuário (UPN)
-$upn = az account show --query "user.name" -o tsv
+upn=$(az account show --query "user.name" -o tsv)
 
 # 2. Obter o nome do recurso de AI Services (se não se lembrar)
 az cognitiveservices account list --resource-group rg-contoso-retail --query "[].name" -o tsv
 
 # 3. Atribuir o role Cognitive Services User
-az role assignment create `
-    --assignee $upn `
-    --role "Cognitive Services User" `
+az role assignment create \
+    --assignee "$upn" \
+    --role "Cognitive Services User" \
     --scope "/subscriptions/$(az account show --query id -o tsv)/resourceGroups/rg-contoso-retail/providers/Microsoft.CognitiveServices/accounts/ais-contosoretail-{suffix}"
 ```
 
@@ -145,8 +145,8 @@ Além disso, valide que `OrdersReporter` e `SqlExecutor` possuam atributos OpenA
 
 ### Passo 3: Verificar compilação
 
-```powershell
-cd pt\labs\foundry\code\api\FxContosoRetail
+```bash
+cd /workspaces/multi-agentic-workshop/pt/labs/foundry/code/api/FxContosoRetail
 dotnet build
 ```
 
@@ -222,46 +222,46 @@ Mapeamento de valores:
 
 Se quiser redeploy completo (infra + publish) usando o setup:
 
-```powershell
+```bash
 # Flex Consumption
 cd /workspaces/multi-agentic-workshop/pt/labs/foundry/setup/op-flex
-.\deploy.ps1 `
-    -TenantName "<seu-tenant>" `
-    -ResourceGroupName "rg-contoso-retail" `
-    -Location "eastus" `
-    -FabricWarehouseSqlEndpoint "<endpoint-sql-fabric>" `
+pwsh ./deploy.ps1 \
+    -TenantName "<seu-tenant>" \
+    -ResourceGroupName "rg-contoso-retail" \
+    -Location "eastus" \
+    -FabricWarehouseSqlEndpoint "<endpoint-sql-fabric>" \
     -FabricWarehouseDatabase "<database-warehouse>"
 ```
 
-```powershell
-# Consumption (Y1)
-cd /workspaces/multi-agentic-workshop/pt/labs/foundry/setup/op-consumption
-.\deploy.ps1 `
-    -TenantName "<seu-tenant>" `
-    -ResourceGroupName "rg-contoso-retail" `
-    -Location "eastus" `
-    -FabricWarehouseSqlEndpoint "<endpoint-sql-fabric>" `
+```bash
+# Consumption clássico (Windows Y1; apenas na pasta em espanhol)
+cd /workspaces/multi-agentic-workshop/es/labs/foundry/setup/op-consumption
+pwsh ./deploy.ps1 \
+    -TenantName "<seu-tenant>" \
+    -ResourceGroupName "rg-contoso-retail" \
+    -Location "eastus" \
+    -FabricWarehouseSqlEndpoint "<endpoint-sql-fabric>" \
     -FabricWarehouseDatabase "<database-warehouse>"
 ```
 
 > **Codespaces / Cloud Shell:** Se você fez o deploy original usando `deployFromAzure.ps1`, use esse script:
 >
-> ```powershell
+> ```bash
 > # Flex Consumption (Codespaces / Cloud Shell)
 > cd /workspaces/multi-agentic-workshop/pt/labs/foundry/setup/op-flex
-> pwsh ./deployFromAzure.ps1 `
->     -FabricWarehouseSqlEndpoint "<endpoint-sql-fabric>" `
+> pwsh ./deployFromAzure.ps1 \
+>     -FabricWarehouseSqlEndpoint "<endpoint-sql-fabric>" \
 >     -FabricWarehouseDatabase "<database-warehouse>"
 > ```
 
-> Se você apenas alterou o código da Function App e não precisa tocar na infraestrutura, use a Opção A ou Opção B abaixo.
+> Se a Function App ainda usa um runtime anterior, execute a reimplantação completa acima. Use a Opção A ou B apenas quando o aplicativo já estiver no .NET 10 isolado e nenhuma alteração de infraestrutura for necessária.
 
 ### Opção A: Usando Azure Functions Core Tools (recomendada)
 
 Se você tem o [Azure Functions Core Tools](https://learn.microsoft.com/azure/azure-functions/functions-run-local#install-the-azure-functions-core-tools) instalado, a reimplantação é um único comando:
 
-```powershell
-cd pt\labs\foundry\code\api\FxContosoRetail
+```bash
+cd /workspaces/multi-agentic-workshop/pt/labs/foundry/code/api/FxContosoRetail
 func azure functionapp publish func-contosoretail-<suffix>
 ```
 
@@ -271,23 +271,22 @@ func azure functionapp publish func-contosoretail-<suffix>
 
 Se você não tem o `func` CLI, pode publicar manualmente com `az`:
 
-```powershell
+```bash
 # 1. Compilar o projeto
-cd pt\labs\foundry\code\api\FxContosoRetail
-dotnet publish --configuration Release --output bin\publish
+cd /workspaces/multi-agentic-workshop/pt/labs/foundry/code/api/FxContosoRetail
+dotnet publish --configuration Release --output bin/publish
 
-# 2. Criar o pacote zip
-Compress-Archive -Path "bin\publish\*" -DestinationPath "$env:TEMP\fxcontosoretail.zip" -Force
+# 2. Criar o pacote zip (o "." final também inclui a pasta oculta .azurefunctions)
+(cd bin/publish && zip -r ../fxcontosoretail.zip .)
 
 # 3. Implantar no Azure
-az functionapp deployment source config-zip `
-    --resource-group rg-contoso-retail `
-    --name func-contosoretail-<suffix> `
-    --src "$env:TEMP\fxcontosoretail.zip"
+az functionapp deployment source config-zip \
+    --resource-group rg-contoso-retail \
+    --name func-contosoretail-<suffix> \
+    --src bin/fxcontosoretail.zip
 
 # 4. Limpar arquivos temporários
-Remove-Item "$env:TEMP\fxcontosoretail.zip" -Force
-Remove-Item "bin\publish" -Recurse -Force
+rm -rf bin/publish bin/fxcontosoretail.zip
 ```
 
 ---
@@ -472,14 +471,14 @@ Abra o arquivo `pt/labs/foundry/code/agents/AndersAgent/ms-foundry/appsettings.j
 
 ### Passo 2: Compilar e executar
 
-```powershell
-cd pt\labs\foundry\code\agents\AndersAgent\ms-foundry
+```bash
+cd /workspaces/multi-agentic-workshop/pt/labs/foundry/code/agents/AndersAgent/ms-foundry
 dotnet build
 ```
 
 Certifique-se de que não há erros de compilação. Em seguida, execute:
 
-```powershell
+```bash
 dotnet run
 ```
 
@@ -583,7 +582,7 @@ Em assinaturas com políticas rígidas do Azure, o Storage Account que suporta a
 - Cada requisição HTTP para qualquer endpoint retorna 503 após um timeout de ~60 segundos
 
 **Diagnóstico:**
-```powershell
+```bash
 az storage account show --name stcontosoretail<suffix> --resource-group rg-contoso-retail --query "publicNetworkAccess" -o tsv
 ```
 
@@ -593,9 +592,9 @@ Se retornar `Disabled`, essa é a causa raiz.
 
 Um script de conveniência está incluído no repositório:
 
-```powershell
+```bash
 cd /workspaces/multi-agentic-workshop/pt/labs/foundry/setup
-.\unlock-storage.ps1
+pwsh unlock-storage.ps1
 ```
 
 O script detecta automaticamente o sufixo a partir da Function App. Se precisar forçar, também aceita `-Suffix` ou `-FunctionAppName`.

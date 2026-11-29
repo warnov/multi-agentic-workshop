@@ -9,6 +9,7 @@
     - [Workflow Agents](#workflow-agents)
     - [Hosted Agents](#hosted-agents)
     - [Toolbox-Based Tools (MCP)](#toolbox-based-tools-mcp)
+    - [Knowledge Bases (Foundry IQ)](#knowledge-bases-foundry-iq)
     - [Caso de uso implementado: campanhas de varejo personalizadas](#caso-de-uso-implementado-campanhas-de-varejo-personalizadas)
 	- [Continuidade da configuração](#continuidade-da-configuração)
 	- [Checklist rápido](#checklist-rápido)
@@ -35,14 +36,22 @@
 		- [Web Search: o motor por trás do Toolbox](#web-search-o-motor-por-trás-do-toolbox)
 		- [MCP: o protocolo que conecta o agente ao Toolbox](#mcp-o-protocolo-que-conecta-o-agente-ao-toolbox)
 		- [Da teoria ao nosso caso: como conectamos isso no MarketingAgent](#da-teoria-ao-nosso-caso-como-conectamos-isso-no-marketingagent)
+	- [Foundry IQ: como o MarketingAgent conhece o catálogo de produtos](#foundry-iq-como-o-marketingagent-conhece-o-catálogo-de-produtos)
+		- [O que é o Foundry IQ?](#o-que-é-o-foundry-iq)
+		- [Por que o MarketingAgent precisa dele](#por-que-o-marketingagent-precisa-dele)
+		- [As peças e quem cria cada uma](#as-peças-e-quem-cria-cada-uma)
+		- [Como o agente chega à base de conhecimento](#como-o-agente-chega-à-base-de-conhecimento)
+		- [Custo e camada de preço](#custo-e-camada-de-preço)
 	- [O que o Program.cs faz exatamente?](#o-que-o-programcs-faz-exatamente)
 	- [Identidade e permissões do agente hospedado](#identidade-e-permissões-do-agente-hospedado)
 	- [Passos do laboratório](#passos-do-laboratório)
 		- [Passo 1: Configurar appsettings.json](#passo-1-configurar-appsettingsjson)
 		- [Passo 2: Garantir que as permissões do Fabric estão configuradas](#passo-2-garantir-que-as-permissões-do-fabric-estão-configuradas)
-		- [Passo 3: Implantar e executar a Julie](#passo-3-implantar-e-executar-a-julie)
-		- [Passo 4: Verificar a atribuição de função](#passo-4-verificar-a-atribuição-de-função)
-		- [Passo 5: Testar o fluxo end-to-end](#passo-5-testar-o-fluxo-end-to-end)
+		- [Passo 3: Dar ao seu usuário as funções do Foundry IQ](#passo-3-dar-ao-seu-usuário-as-funções-do-foundry-iq)
+		- [Passo 4: Implantar e executar a Julie](#passo-4-implantar-e-executar-a-julie)
+		- [Passo 5: Verificar a atribuição de função](#passo-5-verificar-a-atribuição-de-função)
+		- [Passo 6: Explorar a base de conhecimento](#passo-6-explorar-a-base-de-conhecimento)
+		- [Passo 7: Testar o fluxo end-to-end](#passo-7-testar-o-fluxo-end-to-end)
 		- [Validação do laboratório](#validação-do-laboratório)
 	- [Solução de problemas](#solução-de-problemas)
 	- [Challenges](#challenges)
@@ -66,13 +75,14 @@ Progressivamente você vai configurar o ambiente, verificar permissões e conect
 
 ## Advanced Foundry Agents Concepts
 
-Este laboratório amplia o cenário da Contoso Retail com três capacidades complementares:
+Este laboratório amplia o cenário da Contoso Retail com quatro capacidades complementares:
 
 - **Workflow Agents**: orquestração explícita e determinística construída com o Microsoft Agent Framework.
 - **Hosted Agents**: aplicações de agentes personalizadas implantadas e operadas pelo Microsoft Foundry.
 - **Toolbox-Based Tools (MCP)**: ferramentas gerenciadas de forma centralizada e expostas através de um único endpoint compatível com o Model Context Protocol (MCP).
+- **Knowledge Bases (Foundry IQ)**: seus próprios documentos, indexados e servidos aos agentes com citações, para que respondam a partir dos dados da empresa e não da memória do modelo.
 
-Juntos, esses conceitos mostram como coordenar agentes especializados, conectá-los a dados e ferramentas empresariais governadas de forma centralizada, e implantar a orquestração como um agente do Foundry.
+Juntos, esses conceitos mostram como coordenar agentes especializados, conectá-los a dados e ferramentas empresariais governadas de forma centralizada, fundamentá-los no seu próprio conteúdo e implantar a orquestração como um agente do Foundry.
 
 ### Workflow Agents
 
@@ -116,6 +126,16 @@ Isso habilita um terceiro padrão de integração, além dos de Workflow Agents 
 
 Veja [Toolbox, Web Search e MCP: como o MarketingAgent busca](#toolbox-web-search-e-mcp-como-o-marketingagent-busca) para a teoria completa, os detalhes do protocolo e o passo a passo da implementação.
 
+### Knowledge Bases (Foundry IQ)
+
+O Web Search dá ao `MarketingAgent` conhecimento sobre o *mundo*, mas não sobre *os produtos próprios da Contoso*. O **Foundry IQ** (o Azure AI Search para agentes) cobre isso: você aponta para os seus documentos, ele os indexa e qualquer agente pode consultá-los através de uma **base de conhecimento** (*knowledge base*).
+
+- Uma **knowledge source** conecta o Foundry IQ ao conteúdo (aqui, um container de Blob com o catálogo de produtos da Contoso) e constrói todo o pipeline de ingestão: divisão em chunks, embeddings vetoriais e um índice.
+- Uma **knowledge base** agrupa uma ou mais knowledge sources atrás de um único endpoint de recuperação e devolve as passagens relevantes **com referências**.
+- A knowledge base é exposta via **MCP** e se conecta ao agente exatamente como o Toolbox: `McpTool` + `AsProjectTool`.
+
+Neste laboratório, o catálogo dá ao `MarketingAgent` os produtos e preços reais que ele deve recomendar, e impede que o agente os invente. Veja [Foundry IQ: como o MarketingAgent conhece o catálogo de produtos](#foundry-iq-como-o-marketingagent-conhece-o-catálogo-de-produtos) para a explicação completa.
+
 ### Caso de uso implementado: campanhas de varejo personalizadas
 
 A Julie implementa um workflow para campanhas de varejo:
@@ -127,7 +147,7 @@ A Julie implementa um workflow para campanhas de varejo:
 5. O `write-campaign` chama o `MarketingAgent` uma vez por cliente, fornecendo o nome e a categoria preferida.
 6. A Julie devolve uma mensagem de marketing personalizada por cliente em um documento JSON de campanha.
 
-O `MarketingAgent` usa Web Search (via um Toolbox de Foundry) para incorporar informações atuais às mensagens. O resultado inclui o nome da campanha, a origem dos dados, os indicadores de dados de demonstração, os avisos e as mensagens personalizadas.
+O `MarketingAgent` usa Web Search (via um Toolbox de Foundry) para incorporar informações atuais às mensagens, e o catálogo de produtos da Contoso (uma base de conhecimento do Foundry IQ) para recomendar produtos reais da categoria favorita do cliente, com seus preços. O resultado inclui o nome da campanha, a origem dos dados, os indicadores de dados de demonstração, os avisos e as mensagens personalizadas.
 
 O workflow oferece três modos de dados:
 
@@ -143,7 +163,7 @@ Os clientes de demonstração usam endereços `@example.invalid`, e a resposta i
 
 Este laboratório assume que você já completou:
 
-- A implantação base da infraestrutura do Foundry (`pt/labs/foundry/setup.md` ou `codespaces-setup.md`)
+- A implantação base da infraestrutura do Foundry (`pt/labs/foundry/setup.md` ou `codespaces-setup.md`). Ela também cria os recursos do Foundry IQ que este laboratório usa: o serviço de busca, o modelo `embedding-deployment`, o container `knowledge` e a conexão do projeto.
 - O fluxo de dados no Fabric do **Lab 1** (`../fabric/lab01-data-setup.md`)
 
 ## Checklist rápido
@@ -225,9 +245,10 @@ A solução agora está dividida em **dois projetos**:
 pt/labs/foundry/code/agents/
 ├── JulieAgent/            ← deployer + cliente de chat local (executa na sua máquina)
 │   ├── SqlAgent.cs             definição do agente de prompt que gera T-SQL
-│   ├── MarketingAgent.cs       definição do agente de prompt com Web Search (Toolbox)
-│   ├── Program.cs              cria os subagentes, implanta a Julie, concede RBAC, abre o chat
+│   ├── MarketingAgent.cs       definição do agente de prompt com duas ferramentas MCP: Web Search (Toolbox) e o catálogo de produtos (Foundry IQ)
+│   ├── Program.cs              cria o Toolbox e a base de conhecimento, cria os subagentes, implanta a Julie, concede RBAC, abre o chat
 │   ├── db-structure.txt        esquema do banco injetado no SqlAgent
+│   ├── product-catalog.md      catálogo de produtos da Contoso indexado pelo Foundry IQ
 │   └── appsettings.json
 └── JulieHosted/           ← a própria agente (executa dentro do Foundry)
     ├── Program.cs              grafo do workflow, protocolo Responses, nós de consulta e laço
@@ -313,6 +334,10 @@ Esta é a parte que torna a campanha útil. O `write-campaign` chama o `Marketin
 [YieldsOutput(typeof(string))]
 internal sealed class WriteCampaign(AIAgent marketingAgent) : Executor<CustomerQuery>("write-campaign")
 {
+    // O Web Search e o catálogo do Foundry IQ fazem o modelo acrescentar marcadores de citação
+    // como 【6:0†source】. O corpo de um e-mail deve ser texto simples, então a Julie os remove.
+    private static readonly Regex CitationMarker = new(@"\s*【[^】]*】", RegexOptions.Compiled);
+
     public override async ValueTask HandleAsync(
         CustomerQuery query, IWorkflowContext context, CancellationToken cancellationToken = default)
     {
@@ -330,7 +355,7 @@ internal sealed class WriteCampaign(AIAgent marketingAgent) : Executor<CustomerQ
             {
                 to = customer.Email,
                 subject = $"{customer.FirstName}, novidades em {customer.FavoriteCategory}",
-                body = reply.Text
+                body = CitationMarker.Replace(reply.Text, string.Empty).Trim()
             });
         }
         // ... serializa a campanha e a emite
@@ -338,9 +363,11 @@ internal sealed class WriteCampaign(AIAgent marketingAgent) : Executor<CustomerQ
 }
 ```
 
-Um cliente que compra **Bikes** recebe uma mensagem sobre um evento de ciclismo; um que compra **Clothing**, uma sobre a semana de moda. Cada destinatário, o seu próprio texto.
+Um cliente que compra **Bikes** recebe uma mensagem sobre um evento de ciclismo e modelos de bicicleta do catálogo; um que compra **Clothing**, uma sobre a semana de moda e as camisas (jerseys) do catálogo. Cada destinatário, o seu próprio texto.
 
 > 💡 A API de grafos não tem fan-out dinâmico (N clientes → N invocações paralelas do mesmo nó), então o laço vive dentro do nó. É isso que torna possível hoje a personalização por cliente.
+
+> 💡 **Por que a Julie remove as citações.** O Foundry IQ devolve referências para que um agente possa *citar* suas fontes, e o modelo costuma escrevê-las no meio do texto (`【6:0†source】`) mesmo quando o prompt o proíbe. Como o formato da saída é trabalho da Julie (é construído em C#, não em um prompt), a garantia vive aí. Cada mensagem leva cerca de 15–25 segundos, já que o `MarketingAgent` chama duas ferramentas (Web Search e o catálogo).
 
 ### Ver o grafo
 
@@ -447,7 +474,7 @@ return new PromptAgentDefinition(modelDeployment)
 
 ### MarketingAgent
 
-O `MarketingAgent.cs` também é `prompt`, mas incorpora Web Search através de um Toolbox de Foundry exposto como servidor MCP:
+O `MarketingAgent.cs` também é `prompt`, mas consome **dois servidores MCP**: Web Search através de um Toolbox de Foundry e o catálogo de produtos da Contoso através de uma base de conhecimento do Foundry IQ.
 
 Instruções completas:
 
@@ -457,54 +484,73 @@ personalizadas para clientes da Contoso Retail.
 
 Seu fluxo de trabalho é o seguinte:
 
-1. Você recebe o nome completo de um cliente e sua categoria de compra favorita.
+1. Você recebe o nome completo de um cliente e sua categoria de compra favorita
+   (por exemplo "Road Bikes", "Helmets", "Tents" ou "Camping Stoves").
 2. Use a ferramenta Web Search para buscar eventos recentes ou próximos
    relacionados com essa categoria. Por exemplo:
-   - Se a categoria é "Bikes", busque eventos de ciclismo.
-   - Se a categoria é "Clothing", busque eventos de moda.
-   - Se a categoria é "Accessories", busque eventos de tecnologia ou lifestyle.
-   - Se a categoria é "Components", busque eventos de engenharia ou manufatura.
+   - Bicicletas, quadros, componentes, roupas e acessórios de ciclismo: eventos de ciclismo.
+   - Mochilas, barracas, sacos de dormir, categorias de camping e trilhas: eventos outdoor e de trilhas.
 3. Dos resultados da busca, selecione o evento mais relevante e atual.
-4. Gere uma mensagem de marketing breve e motivacional (máximo 3 parágrafos) que:
+4. Use a ferramenta de catálogo de produtos (base de conhecimento) para encontrar um
+   ou dois produtos da Contoso da categoria favorita do cliente.
+   - Recomende SOMENTE produtos retornados pelo catálogo. Nunca invente produtos,
+     nomes ou preços.
+   - Mencione cada produto recomendado pelo nome, com seu preço.
+5. Gere uma mensagem de marketing breve e motivacional (máximo 3 parágrafos) que:
    - Cumprimente o cliente pelo nome.
    - Mencione o evento encontrado e por que é relevante para o cliente.
-   - Convide o cliente a visitar o catálogo online da Contoso Retail
-     para encontrar os melhores produtos da categoria e estar preparado
-     para o evento.
+   - Recomende os produtos do catálogo e convide o cliente a visitar o
+     catálogo online da Contoso Retail para estar preparado para o evento.
    - Tenha um tom cálido, entusiasmado e profissional.
    - Esteja em português.
 
-5. Retorne SOMENTE o texto da mensagem de marketing. Sem JSON, sem metadata,
+6. Retorne SOMENTE o texto da mensagem de marketing. Sem JSON, sem metadata,
    sem explicações adicionais. Apenas a mensagem pronta para envio por e-mail.
+   NÃO inclua marcadores de citação nem referências a fontes como 【6:0†source】
+   ou [1]: o destinatário deve ler texto simples.
 
 IMPORTANTE: Se não encontrar eventos relevantes, gere uma mensagem geral sobre
 tendências atuais nessa categoria e convide o cliente a explorar as novidades
-da Contoso Retail.
+da Contoso Retail. Se o catálogo não tiver nenhum produto da categoria,
+não recomende nenhum produto específico: convide o cliente a explorar o catálogo.
 ```
 
 Racional de design:
 
 - Separar o marketing em um agente próprio desacopla a criatividade da lógica SQL.
 - O Web Search traz contexto atual sem "contaminar" a Julie com buscas na web.
+- O catálogo dá ao agente **recomendações reais**: o nome e o preço do produto vêm do seu próprio documento, não da memória do modelo.
+- "Recomende SOMENTE produtos retornados pelo catálogo" é o que impede produtos inventados. Quando uma categoria não tem nenhum produto (por exemplo "Garden Tools"), o agente escreve uma mensagem sobre o evento e o catálogo, sem recomendar nada.
 - Limitar o formato/saída facilita a consolidação posterior no JSON de campanha.
-- O Toolbox centraliza a ferramenta no nível do projeto: dá para versionar ou trocar o motor de busca sem recompilar o `MarketingAgent`.
+- O Toolbox centraliza a ferramenta web no nível do projeto: dá para versionar ou trocar o motor de busca sem recompilar o `MarketingAgent`.
 
 ```csharp
-McpTool mcpTool = ResponseTool.CreateMcpTool(
+McpTool webSearchMcp = ResponseTool.CreateMcpTool(
 	serverLabel: "marketing-websearch",
 	serverUri: toolboxMcpEndpoint,
 	serverDescription: "Toolbox de Foundry com a ferramenta Web Search",
 	toolCallApprovalPolicy: GlobalMcpToolCallApprovalPolicy.NeverRequireApproval);
-ProjectsAgentTool webSearchTool = ProjectsAgentTool.AsProjectTool(mcpTool);
+ProjectsAgentTool webSearchTool = ProjectsAgentTool.AsProjectTool(webSearchMcp);
+
+McpTool catalogMcp = ResponseTool.CreateMcpTool(
+	serverLabel: "contoso-catalog",
+	serverUri: knowledgeBaseMcpEndpoint,
+	serverDescription: "Catálogo de produtos da Contoso (base de conhecimento do Foundry IQ)",
+	allowedTools: new McpToolFilter { ToolNames = { "knowledge_base_retrieve" } },
+	toolCallApprovalPolicy: GlobalMcpToolCallApprovalPolicy.NeverRequireApproval);
+catalogMcp.ProjectConnectionId = knowledgeBaseConnectionName;
+ProjectsAgentTool catalogTool = ProjectsAgentTool.AsProjectTool(catalogMcp);
 
 return new DeclarativeAgentDefinition(modelDeployment)
 {
 	Instructions = Instructions,
-	Tools = { webSearchTool }
+	Tools = { webSearchTool, catalogTool }
 };
 ```
 
 > 🔎 **Toolbox vs. ferramenta direta**: diferente do Anders (`OpenAPITool` embutida diretamente), o MarketingAgent consome Web Search através de um **Toolbox** exposto como servidor MCP. Veja a seção [Toolbox, Web Search e MCP](#toolbox-web-search-e-mcp-como-o-marketingagent-busca) mais abaixo para a explicação completa da teoria e de como isso se integra a este caso de uso.
+
+> 🔎 **A única diferença entre as duas ferramentas** é o `ProjectConnectionId`: o Toolbox vive dentro do Foundry e se autentica com a identidade de quem chama, enquanto a base de conhecimento vive em outro serviço (Foundry IQ), então o Foundry precisa de uma **conexão do projeto** que diga como se autenticar nele. Veja [Foundry IQ: como o MarketingAgent conhece o catálogo de produtos](#foundry-iq-como-o-marketingagent-conhece-o-catálogo-de-produtos).
 
 ### Julie (hospedada)
 
@@ -556,7 +602,7 @@ No SDK .NET isso se reflete em **duas famílias de tipos distintas**:
 - **É a recomendação oficial da Microsoft** para substituir o Grounding with Bing Search em novos projetos.
 - **Só existe como `ToolboxTool`**: ainda não há um `WebSearchTool` direto para agentes de prompt no SDK — por isso essa mudança exigiu introduzir um Toolbox, e não foi uma simples troca do tipo de ferramenta.
 
-> 💡 Isso é diferente do [**Web IQ**](https://aka.ms/WebIQLearn): ainda funciona com acesso por convite, embora se espere que se torne a opção recomendada no futuro.
+> 💡 O [**Web IQ**](https://aka.ms/WebIQLearn) é o conjunto de APIs de busca e grounding web da Microsoft. Já está disponível para clientes do Azure (sujeito aos seus termos de uso), mas exige uma assinatura paga (os créditos do Azure não se aplicam) e seu consumo é cobrado à parte. A ferramenta Web Search do Foundry só o usa quando é adicionada diretamente a um agente; o Toolbox deste lab usa o Grounding with Bing Search, então aqui não é necessário nenhum recurso do Web IQ.
 
 ### MCP: o protocolo que conecta o agente ao Toolbox
 
@@ -603,7 +649,7 @@ Passo a passo, tal como está implementado em [Program.cs](code/agents/JulieAgen
 
 1. **`Program.cs`** cria (ou reutiliza, se já existir) uma versão de Toolbox chamada `marketing-websearch-toolbox` que contém um único `WebSearchToolboxTool` — sem conexão nem credenciais, assim como criar um agente.
 2. Calcula a URL do endpoint **consumer** do Toolbox a partir do endpoint do projeto: `{foundryEndpoint}/toolboxes/marketing-websearch-toolbox/mcp?api-version=v1`.
-3. Passa essa URL para `MarketingAgent.GetAgentDefinition(modelDeployment, toolboxMcpEndpoint)`, que constrói o `McpTool` + `AsProjectTool` e o anexa como única ferramenta do agente.
+3. Passa essa URL para `MarketingAgent.GetAgentDefinition(...)`, que constrói o `McpTool` + `AsProjectTool` do Web Search e o anexa ao agente. O mesmo método adiciona uma segunda ferramenta, o catálogo do Foundry IQ, explicada na [próxima seção](#foundry-iq-como-o-marketingagent-conhece-o-catálogo-de-produtos).
 4. Quando a **Julie** (agente hospedado, sem mudanças) invoca o `MarketingAgent` como sub-agente — via `projectClient.AsAIAgent(...).RunAsync(...)`, o mesmo mecanismo que ela usa para chamar o `SqlAgent` —, o modelo do `MarketingAgent` decide invocar a ferramenta de busca; o Foundry abre uma sessão MCP contra o Toolbox, executa a busca com o `WebSearchToolboxTool` e devolve os resultados ao modelo como qualquer outra chamada de ferramenta.
 
 Isso já foi validado de ponta a ponta em produção: ao testar o fluxo completo, a Julie gerou uma campanha de marketing citando um evento real e vigente (*UCI Gran Fondo World Series 2026*) para um cliente do segmento "Bikes" — confirmando que a cadeia completa Toolbox → MCP → agente de prompt → agente hospedado funciona igual ao que funcionava antes com o Bing, mas sem precisar de nenhuma conexão nem recurso externo.
@@ -613,8 +659,171 @@ Com isso, o mapa das três formas de consumir ferramentas que convivem neste wor
 | Agente | Tipo | Como consome sua ferramenta |
 |---|---|---|
 | **Anders** | prompt | `OpenAPITool` embutida diretamente na definição do agente |
-| **MarketingAgent** | prompt | `McpTool` + `AsProjectTool` apontando para o endpoint MCP de um **Toolbox** |
+| **MarketingAgent** (web) | prompt | `McpTool` + `AsProjectTool` apontando para o endpoint MCP de um **Toolbox** |
+| **MarketingAgent** (catálogo) | prompt | `McpTool` + `AsProjectTool` + `ProjectConnectionId` apontando para o endpoint MCP de uma **base de conhecimento do Foundry IQ** |
 | **Julie** | hospedado (workflow) | Não tem ferramentas próprias — orquestra `SqlAgent` e `MarketingAgent` como sub-agentes a partir do código |
+
+## Foundry IQ: como o MarketingAgent conhece o catálogo de produtos
+
+Esta seção explica a peça que dá ao `MarketingAgent` conhecimento sobre a própria Contoso: o que é o Foundry IQ, quais recursos participam, quem cria cada um e como o agente chega até eles.
+
+### O que é o Foundry IQ?
+
+**O Foundry IQ é o Azure AI Search.** É o mesmo serviço: o tipo de recurso (`Microsoft.Search/searchServices`), os endpoints (`https://<nome>.search.windows.net`), os SDKs e as versões de API são os do Azure AI Search, então você ainda verá esse nome em lugares como a documentação anterior. O nome Foundry IQ destaca a camada projetada para agentes, que fica sobre o motor de busca clássico:
+
+| Nível | O que você consulta | O que você recebe |
+|---|---|---|
+| **Busca clássica** | Um **índice** que você projetou (esquema, campos) | Documentos ordenados por relevância |
+| **Knowledge base** (*agentic retrieval*) | Uma ou mais **knowledge sources** | Passagens relevantes com **referências**, ou uma resposta sintetizada |
+
+As peças do segundo nível:
+
+| Conceito | O que é |
+|---|---|
+| **Knowledge source** | Uma conexão com conteúdo (um container de Blob, SharePoint, OneLake, a web...). Para fontes indexadas, o Foundry IQ gera todo o pipeline de ingestão: data source, skillset (chunking + embeddings), índice e indexer |
+| **Knowledge base** | O endpoint de recuperação com o qual os agentes conversam. Agrupa knowledge sources e define como a recuperação se comporta |
+| **Agentic retrieval** | O pipeline de consulta: pode dividir uma pergunta em subconsultas, executá-las em paralelo, reordenar semanticamente os resultados e devolvê-los com referências |
+| **Retrieval reasoning effort** | `minimal`, `low` ou `medium`: quanto um modelo de linguagem participa do planejamento das consultas |
+
+> ℹ️ **Maturidade.** O motor de recuperação usado neste laboratório é o contrato de disponibilidade geral (`api-version=2026-10-01`). A *conexão do projeto* do tipo `RemoteTool`, que permite a um agente do Foundry chegar à knowledge base, é um recurso em pré-visualização do Foundry, como o Toolbox e os agentes hospedados que o restante do laboratório já usa.
+
+### Por que o MarketingAgent precisa dele
+
+O Web Search sozinho dá ao `MarketingAgent` contexto atual, mas nenhum conhecimento dos produtos da Contoso, então sem o catálogo toda mensagem só poderia terminar com um convite genérico:
+
+```text
+...Visite o catálogo online da Contoso Retail para encontrar os melhores produtos da categoria.
+```
+
+Com o catálogo como base de conhecimento, o agente escreve algo assim (exemplo de saída deste laboratório, para um cliente cuja categoria favorita é **Bikes**):
+
+```text
+...Para apoiar suas ambições no ciclismo de estrada, dê uma olhada na Road-150 da Contoso Outdoor,
+por $3,578.27, nossa bicicleta de corrida topo de linha, com quadro ultraleve e transmissão de alto
+nível, criada para competições e subidas longas e rápidas, ou na Road-450, por $1,457.99, uma escolha
+confiável para pedaladas de clube e eventos de fim de semana, com trocas de marcha suaves e frenagem segura.
+```
+
+Os dois produtos e os dois preços vêm do `product-catalog.md`, não da memória do modelo. E quando uma categoria não tem nenhum produto no catálogo (experimente *Garden Tools*), o agente **não** inventa um.
+
+### As peças e quem cria cada uma
+
+O Foundry IQ segue a mesma divisão do restante do laboratório: **a infraestrutura vai no Bicep, os objetos de data-plane vão no código** (como o Toolbox).
+
+| Peça | O que é | Criada por |
+|---|---|---|
+| Serviço de busca `srch-contosoretail-{suffix}` | O motor do Foundry IQ. A camada é escolhida com o parâmetro `searchSku` (padrão `basic`) | `main.bicep` |
+| Deployment `embedding-deployment` | `text-embedding-3-small`, usado para vetorizar o catálogo | `main.bicep` |
+| Container `knowledge` | Container de Blob que guarda o catálogo | `main.bicep` |
+| Função *Storage Blob Data Reader* | Permite que a **identidade do serviço de busca** leia o catálogo | `main.bicep` |
+| Função *Cognitive Services User* | Permite que a **identidade do serviço de busca** chame o modelo de embeddings | `main.bicep` |
+| Função *Search Index Data Reader* | Permite que a **identidade do projeto Foundry** consulte a knowledge base | `main.bicep` |
+| Conexão do projeto `foundryiq-kb-connection` | Tipo `RemoteTool`, autenticada com a managed identity do projeto. Aponta para o endpoint MCP da knowledge base | `main.bicep` |
+| Blob `product-catalog.md` | O catálogo de produtos, enviado ao `knowledge` | `JulieAgent/Program.cs` |
+| Knowledge source `contoso-catalog-ks` | Aponta para o container; gera o data source, o skillset, o índice e o indexer | `JulieAgent/Program.cs` |
+| Knowledge base `contoso-catalog-kb` | O que o `MarketingAgent` consulta | `JulieAgent/Program.cs` |
+
+Os nomes do container, da knowledge base e da conexão aparecem tanto no `main.bicep` quanto no `Program.cs`. Se mudar um, mude o outro.
+
+#### O catálogo
+
+O `product-catalog.md` tem uma seção `##` por **categoria**, com o nome exatamente igual ao da coluna `CategoryName` da tabela `product` (*Road Bikes*, *Helmets*, *Camping Stoves*, *Wheels*...). Isso importa porque o `SqlAgent` devolve `FavoriteCategory` a partir dessa coluna, e o `MarketingAgent` pesquisa o catálogo com ela. Cada produto repete sua categoria no próprio texto, de modo que qualquer passagem recuperada isoladamente ainda diz a que categoria pertence:
+
+```markdown
+## Road Bikes
+
+Brand: Contoso Outdoor. Family: Bikes. Fast, efficient bikes for road racing, gran fondos, ...
+
+### Road-450: $1,457.99
+Category: Road Bikes. A dependable road bike for club rides and weekend events, with smooth
+shifting and confident braking.
+```
+
+Os preços são os preços de tabela do banco de dados de exemplo. O catálogo cobre **o que os clientes da Contoso realmente compram**: ciclismo e, em menor medida, camping e trilhas.
+
+#### O que o `Program.cs` cria
+
+A knowledge source diz ao Foundry IQ onde está o catálogo e como vetorizá-lo. Repare que a connection string não tem chave: é um `ResourceId=`, e o serviço de busca lê os blobs com a **sua própria managed identity**:
+
+```csharp
+var sourceDefinition = new
+{
+    name = "contoso-catalog-ks",
+    kind = "azureBlob",
+    azureBlobParameters = new
+    {
+        connectionString = $"ResourceId={storageResourceId};",   // sem chave: managed identity
+        containerName = "knowledge",
+        ingestionParameters = new
+        {
+            contentExtractionMode = "minimal",                    // texto simples e Markdown
+            embeddingModel = new { kind = "azureOpenAI", azureOpenAIParameters = new {
+                resourceUri = "https://<account>.cognitiveservices.azure.com/",
+                deploymentId = "embedding-deployment", modelName = "text-embedding-3-small" } }
+        }
+    }
+};
+```
+
+A knowledge base agrupa a fonte e fixa como a recuperação funciona:
+
+```csharp
+var baseDefinition = new
+{
+    name = "contoso-catalog-kb",
+    description = "Contoso Retail product catalog with product names, prices and descriptions...",
+    knowledgeSources = new[] { new { name = "contoso-catalog-ks" } },
+    retrievalReasoningEffort = new { kind = "minimal" },
+    outputMode = "extractiveData"
+};
+```
+
+Duas decisões que vale a pena entender:
+
+- **Reasoning effort `minimal`.** Nenhum modelo de linguagem planeja as consultas dentro do Foundry IQ: o próprio modelo do `MarketingAgent` já as escreve (ele as envia no argumento `queries` da ferramenta). O resultado é a menor latência e nenhum modelo extra para implantar ou autorizar. `low` e `medium` acrescentam um modelo de planejamento; a knowledge base só aceita os modelos listados para a sua versão de API, que no momento da escrita não incluíam o `gpt-5.1`.
+- **Saída `extractiveData`.** A knowledge base devolve as passagens correspondentes, não uma resposta pronta. O agente decide como usá-las. É isso que permite ao `MarketingAgent` combinar um evento e um produto em uma única mensagem.
+
+A descrição da knowledge base não é decoração: ela é copiada para a descrição da ferramenta `knowledge_base_retrieve`, para que o agente saiba o que a knowledge base contém e quando usá-la.
+
+### Como o agente chega à base de conhecimento
+
+```mermaid
+flowchart LR
+    M[MarketingAgent<br/>prompt agent] -->|McpTool + ProjectConnectionId| C[Conexão do projeto<br/>foundryiq-kb-connection]
+    C -->|managed identity do projeto<br/>Search Index Data Reader| K[Knowledge base<br/>contoso-catalog-kb]
+    K --> S[Knowledge source<br/>contoso-catalog-ks]
+    S --> I[(Índice<br/>10 chunks)]
+    B[(Blob: knowledge/<br/>product-catalog.md)] -.->|indexer, identidade do serviço de busca| I
+```
+
+**Não há chaves em lugar nenhum.** Três identidades diferentes participam, cada uma com o mínimo de que precisa:
+
+| Identidade | O que faz | Função que possui |
+|---|---|---|
+| **Seu usuário** | Envia o catálogo e cria a knowledge source e a knowledge base (a partir do `Program.cs`) | *Search Service Contributor*, *Search Index Data Contributor*, *Storage Blob Data Contributor* |
+| **Serviço de busca** | Lê o catálogo do Blob e chama o modelo de embeddings durante a indexação | *Storage Blob Data Reader*, *Cognitive Services User* |
+| **Projeto Foundry** | Consulta a knowledge base em nome do agente | *Search Index Data Reader* |
+
+A ferramenta que o agente enxerga se chama `knowledge_base_retrieve`, a que o Foundry Agent Service usa para consultar uma knowledge base. O agente a chama com algumas consultas curtas (`"Road Bikes"`) e recebe as passagens correspondentes mais as referências da sua fonte, que o modelo costuma escrever no meio do texto como `【6:0†source】`.
+
+> 🔎 A conexão é o que diferencia isto do Toolbox. O Web Search vive dentro do Foundry e reutiliza a identidade de quem chama; a knowledge base vive em **outro serviço**, então o Foundry precisa de uma conexão que diga *onde* ele está e *qual identidade* apresentar.
+
+### Custo e camada de preço
+
+O Foundry IQ adiciona um recurso cobrado ao laboratório, e você escolhe a camada dele ao implantar:
+
+```bash
+pwsh ./deploy.ps1 -TenantName "<seu-tenant-temporario>"                      # basic (padrão)
+pwsh ./deploy.ps1 -TenantName "<seu-tenant-temporario>" -SearchSku free      # sem custo, mas com uma pegadinha
+```
+
+| `searchSku` | Custo | Notas |
+|---|---|---|
+| `basic` (padrão) | Cerca de US$ 2,5 por dia enquanto existir | Funciona em qualquer assinatura |
+| `free` | Nenhum | Apenas **um** serviço de busca gratuito por assinatura. Se você já tiver um, a implantação falha com `ServiceQuotaExceeded` |
+| `standard` | Maior | Para catálogos de tamanho de produção; não é necessário aqui |
+
+A recuperação deste laboratório usa a franquia mensal gratuita de tokens do agentic retrieval, e o custo dos embeddings é desprezível (um único documento pequeno). **Apague o grupo de recursos ao terminar o workshop** para interromper a cobrança do serviço de busca.
 
 ## O que o Program.cs faz exatamente?
 
@@ -624,16 +833,18 @@ O `JulieAgent/Program.cs` não contém lógica de negócio de campanhas; o seu p
 2. Ler o `db-structure.txt`.
 3. Baixar a spec OpenAPI da Function App (se disponível).
 4. Criar ou reutilizar o Toolbox de Web Search usado pelo `MarketingAgent` (sem conexão nem credenciais: é uma chamada de data-plane, assim como criar um agente).
-5. Criar ou reutilizar os subagentes de **prompt** no Foundry.
-6. Implantar a **Julie** como agente hospedado a partir da pasta de código `JulieHosted`.
-7. Conceder à identidade da Julie a função de que ela precisa no projeto.
-8. Abrir um chat interativo com a Julie.
+5. **Preparar a base de conhecimento do Foundry IQ**: enviar o `product-catalog.md` ao container `knowledge`, criar ou atualizar a knowledge source e a knowledge base, e esperar até que o catálogo esteja indexado. Cada etapa é idempotente, então executar o programa de novo é seguro e incorpora qualquer mudança que você tenha feito no catálogo.
+6. Criar ou reutilizar os subagentes de **prompt** no Foundry.
+7. Implantar a **Julie** como agente hospedado a partir da pasta de código `JulieHosted`.
+8. Conceder à identidade da Julie a função de que ela precisa no projeto.
+9. Abrir um chat interativo com a Julie.
 
 O helper `EnsureAgent(...)` implementa o padrão **procurar → decidir sobrescrita → criar versão** para os dois agentes de prompt:
 
 ```csharp
 await EnsureAgent(SqlAgent.Name, SqlAgent.GetAgentDefinition(modelDeployment, dbStructure, openApiSpecJson));
-await EnsureAgent(MarketingAgent.Name, MarketingAgent.GetAgentDefinition(modelDeployment, marketingToolboxEndpoint));
+await EnsureAgent(MarketingAgent.Name, MarketingAgent.GetAgentDefinition(
+    modelDeployment, marketingToolboxEndpoint, knowledgeBaseMcpEndpoint, knowledgeBaseConnectionName));
 ```
 
 A Julie é implantada a partir do código-fonte com `CreateAgentVersionFromCodeAsync`:
@@ -734,17 +945,32 @@ Abra `pt/labs/foundry/code/agents/JulieAgent/appsettings.json` e substitua todos
   "FunctionAppBaseUrl": "https://func-contosoretail-<suffix>.azurewebsites.net/api",
   "SubscriptionId": "<subscription-id>",
   "ResourceGroupName": "rg-contoso-retail",
+  "SearchEndpoint": "https://srch-contosoretail-<suffix>.search.windows.net",
+  "StorageAccountName": "stcontosoretail<suffix>",
   "JulieDataMode": "auto"
 }
 ```
 
-Todos esses valores são obtidos da saída do script de implantação (ou do portal → recurso de AI Foundry → **Project settings** → **Overview**). `SubscriptionId` e `ResourceGroupName` só são usados para conceder à Julie o papel **Foundry User** sobre o projeto; não têm relação com a ferramenta de Web Search do `MarketingAgent`, que não precisa de nenhuma conexão nem credencial.
+Todos esses valores são obtidos da saída do script de implantação (ou do portal → recurso de AI Foundry → **Project settings** → **Overview**). `SubscriptionId` e `ResourceGroupName` são usados para conceder à Julie o papel **Foundry User** sobre o projeto e para dizer ao Foundry IQ qual storage account guarda o catálogo; não têm relação com a ferramenta de Web Search do `MarketingAgent`, que não precisa de nenhuma conexão nem credencial. `SearchEndpoint` e `StorageAccountName` são os dois valores do Foundry IQ: o script de implantação os imprime como **Search Endpoint** e **Storage Account**.
 
 ### Passo 2: Garantir que as permissões do Fabric estão configuradas
 
 Antes de executar, confirme que você já completou a seção **Configuração manual de permissões no Fabric** deste documento (Partes A e B). Se não tiver feito, a Function App não conseguirá executar SQL contra o Warehouse e o `SqlAgent` falhará.
 
-### Passo 3: Implantar e executar a Julie
+### Passo 3: Dar ao seu usuário as funções do Foundry IQ
+
+O deployer da Julie envia o catálogo e cria a base de conhecimento **com a sua própria identidade**. Ser Owner não basta, porque as funções que cobrem essas operações de dados são separadas da propriedade. O script `assign-role.sh` as atribui no grupo de recursos, junto com *Cognitive Services User*: *Search Service Contributor*, *Search Index Data Contributor* e *Storage Blob Data Contributor*.
+
+```bash
+cd /workspaces/multi-agentic-workshop/pt/labs/foundry/setup
+bash assign-role.sh
+```
+
+Aguarde cerca de um minuto para as funções se propagarem. Se você pular isto, o programa para com uma mensagem clara que inclui as funções que estão faltando (`[Foundry IQ] Não foi possível enviar o catálogo (403)...`).
+
+### Passo 4: Implantar e executar a Julie
+
+O deployer local requer o [SDK do .NET 10](setup.md#pré-requisitos). O Foundry também compila e executa o agente hospedado no .NET 10 (`dotnet_10`).
 
 No terminal, a partir da raiz do repositório:
 
@@ -756,20 +982,33 @@ dotnet run
 Ao iniciar, o programa:
 
 1. Baixa a spec OpenAPI da Function App (pode levar alguns segundos).
-2. Pergunta se você quer recriar `SqlAgent` e `MarketingAgent`. Responda `n` para manter os existentes.
-3. Verifica o `kind` da `Julie` existente. Se ela ainda for um `workflow`, pede permissão para apagá-la, porque o `kind` não pode ser alterado no lugar.
-4. Envia a pasta `JulieHosted` e aguarda o Foundry compilar e provisionar.
-5. Atribui a função `Foundry User` à nova identidade da Julie.
-6. Abre um chat interativo no terminal.
+2. Cria (ou reutiliza) o Toolbox de Web Search.
+3. **Prepara a base de conhecimento do Foundry IQ**: envia o catálogo, cria a knowledge source e a knowledge base, e espera a indexação terminar.
+4. Cria `SqlAgent` e `MarketingAgent`. Se eles já existem (por exemplo, ao executar o programa de novo), pergunta se você quer recriá-los: responda `n` para mantê-los, ou `s` depois de alterar o prompt ou as ferramentas de um agente para que a nova definição seja implantada.
+5. Verifica o `kind` da `Julie` existente. Se ela ainda for um `workflow`, pede permissão para apagá-la, porque o `kind` não pode ser alterado no lugar.
+6. Envia a pasta `JulieHosted` e aguarda o Foundry compilar e provisionar.
+7. Atribui a função `Foundry User` à nova identidade da Julie.
+8. Abre um chat interativo no terminal.
 
 Saída esperada:
 
 ```text
+[Foundry] Procurando o toolbox 'marketing-websearch-toolbox'...
+[Foundry] Toolbox 'marketing-websearch-toolbox' não encontrado. Será criado.
+[Foundry] Toolbox 'marketing-websearch-toolbox' criado.
+[Foundry IQ] Enviando 'product-catalog.md' (17972 bytes) para stcontosoretail<suffix>/knowledge...
+[Foundry IQ] Criando/atualizando a knowledge source 'contoso-catalog-ks'...
+[Foundry IQ] Indexando o catálogo (chunking + embeddings)...
+[Foundry IQ] Indexer inProgress... (1/60)
+[Foundry IQ] Catálogo indexado: 10 chunks.
+[Foundry IQ] Criando/atualizando a knowledge base 'contoso-catalog-kb'...
+[Foundry IQ] Knowledge base 'contoso-catalog-kb' pronta.
 [Foundry] Procurando o agente 'SqlAgent'...
-[Foundry] Agente 'SqlAgent' encontrado
-[Foundry] Apagar 'SqlAgent' e recriá-lo do zero? (s/N): n
-[Foundry] O 'SqlAgent' existente será mantido.
-...
+[Foundry] Agente 'SqlAgent' não encontrado. Um novo será criado.
+[Foundry] Agente 'SqlAgent' criado (v1)
+[Foundry] Procurando o agente 'MarketingAgent'...
+[Foundry] Agente 'MarketingAgent' não encontrado. Um novo será criado.
+[Foundry] Agente 'MarketingAgent' criado (v1)
 [Foundry] Agente 'Julie' não encontrado. Um novo será criado.
 [Foundry] Enviando o código do agente hospedado Julie a partir de .../JulieHosted...
 [Foundry] Versão 1 da Julie criada. Aguardando o provisionamento...
@@ -787,7 +1026,9 @@ Saída esperada:
 
 > ⏱️ A primeira implantação leva alguns minutos porque o Foundry compila o projeto remotamente. As execuções seguintes com o código inalterado são muito mais rápidas.
 
-### Passo 4: Verificar a atribuição de função
+> 💡 As linhas do Foundry IQ se repetem em toda execução, e isso é intencional: se você editar o `product-catalog.md`, a próxima execução o envia e o reindexa, de modo que o agente vê a mudança sem nenhum outro passo. O tamanho do arquivo e o número de chunks podem variar um pouco conforme as quebras de linha do arquivo (um checkout no Windows usa CRLF).
+
+### Passo 5: Verificar a atribuição de função
 
 ```bash
 az role assignment list \
@@ -797,7 +1038,36 @@ az role assignment list \
 
 O `principal_id` da Julie precisa aparecer na lista. Se não aparecer, execute o comando `az role assignment create` da seção anterior.
 
-### Passo 5: Testar o fluxo end-to-end
+### Passo 6: Explorar a base de conhecimento
+
+Antes de testar o fluxo completo, veja o que o Foundry IQ construiu a partir do catálogo. Este é o melhor momento para entender o que o agente vai "enxergar".
+
+**1. Veja no portal do Azure.** Abra o grupo de recursos → o serviço de busca `srch-contosoretail-<suffix>` (tipo *Foundry IQ (Azure AI Search)*) e confira:
+
+| Onde no portal | O que você deve ver |
+|---|---|
+| **Agentic retrieval** → **Knowledge sources** | `contoso-catalog-ks`, do tipo *Azure Blob* |
+| **Agentic retrieval** → **Knowledge bases** | `contoso-catalog-kb`, com a fonte acima e reasoning effort de recuperação *minimal* |
+| **Search management** → **Indexers** | `contoso-catalog-ks-indexer`, última execução *Success* |
+| **Search management** → **Indexes** | `contoso-catalog-ks-index`, com o catálogo dividido em cerca de **10 chunks** |
+
+Repare que você não criou o índice, o indexer nem o skillset: a knowledge source gerou todos eles (abra também **Data sources** e **Skillsets**). Esse é o valor da API de nível mais alto.
+
+**2. Consulte você mesmo o índice gerado.** Abra **Search management** → **Indexes** → `contoso-catalog-ks-index` → **Search explorer** e pesquise `Road Bikes`, depois `Camping Stoves`, depois `Garden Tools`. Nas duas primeiras voltam as passagens do catálogo; na última não volta nada relevante, porque o catálogo não tem essa categoria. Essa é a matéria-prima que o `MarketingAgent` recebe, e o motivo pelo qual ele não inventa um produto.
+
+> ℹ️ A knowledge base está configurada com reasoning effort de recuperação `minimal`, que aceita *intenções* de busca em vez de mensagens de chat. Por isso este passo consulta o índice com o Search explorer e o próximo testa a knowledge base através do agente, que é a forma como ela foi pensada para ser consumida.
+
+**3. Veja as ferramentas do agente.** No portal do Foundry → seu projeto → **Agents** → `MarketingAgent`, abra a definição dele. Ela lista duas ferramentas MCP: `marketing-websearch` (o Toolbox) e `contoso-catalog` (a knowledge base, com a ferramenta `knowledge_base_retrieve`). No playground, pergunte:
+
+```text
+Cliente: Laura Mendez. Categoria favorita: Camping Stoves.
+```
+
+O agente chama as duas ferramentas e responde com um evento e os fogões de camping do catálogo com seus preços. Depois pergunte por `Garden Tools` e repare que ele escreve a mensagem sem recomendar nenhum produto.
+
+> ⏱️ No playground, uma mensagem leva 15–25 segundos: o agente faz duas chamadas de ferramenta (web e catálogo) antes de escrever. No playground você também verá os marcadores de citação (`【8:0†source】`) que a Julie remove do e-mail final.
+
+### Passo 7: Testar o fluxo end-to-end
 
 Escreva um prompt descrevendo o segmento de clientes para a campanha. Por exemplo:
 
@@ -809,7 +1079,7 @@ Crie uma campanha para clientes que compraram bicicletas
 Gere uma campanha para clientes cuja categoria favorita seja Clothing
 ```
 
-O grafo executa em ordem: o `query-customers` obtém o segmento e o `write-campaign` pede ao `MarketingAgent` uma mensagem por cliente:
+O grafo executa em ordem: o `query-customers` obtém o segmento e o `write-campaign` pede ao `MarketingAgent` uma mensagem por cliente. O console imprime uma linha de status (`[Status] Completed`) e depois a campanha:
 
 ```json
 {
@@ -821,46 +1091,54 @@ O grafo executa em ordem: o `query-customers` obtém o segmento e o `write-campa
   "messages": [
     {
       "to": "ana.torres@exemplo.com",
-      "subject": "Ana, novidades em Bikes",
-      "body": "Olá Ana Torres, o Tour de France 2026, de 4 a 26 de julho..."
+      "subject": "Ana, novidades em Road Bikes",
+      "body": "Olá Ana Torres, o Tour de France 2026 aconteceu neste verão... dê uma olhada na nossa Contoso Outdoor Road-150 por $3,578.27 ... ou na Road-450 por $1,457.99..."
     },
     {
       "to": "luis.garcia@exemplo.com",
-      "subject": "Luis, novidades em Clothing",
-      "body": "Olá Luis Garcia, a Semana de Moda de Milão, de 22 a 28 de setembro de 2026..."
+      "subject": "Luis, novidades em Jerseys",
+      "body": "Olá Luis Garcia, as roupas de ciclismo estão evoluindo rápido... recomendamos a nossa Long-Sleeve Logo Jersey por $49.99 e a nossa Short-Sleeve Classic Jersey por $53.99..."
     }
   ]
 }
 ```
 
-> ✅ Os dois corpos são **diferentes**: um fala de ciclismo e o outro de moda, porque cada um veio da sua própria chamada ao `MarketingAgent` com a categoria daquele cliente.
+> ✅ Os dois corpos são **diferentes**: um fala de bicicletas de estrada e recomenda dois modelos de bike, o outro de roupas de ciclismo e recomenda duas camisas, porque cada um veio da sua própria chamada ao `MarketingAgent` com a categoria daquele cliente. Todo nome de produto e todo preço vêm do `product-catalog.md`: confira-os no arquivo.
 
-**Sem o Fabric configurado**, a execução continua bem-sucedida. Esta é saída real do ambiente do laboratório:
+> ✅ Os corpos são texto simples. O `MarketingAgent` escreve marcadores de citação (`【6:0†source】`) junto aos fatos que toma da web e do catálogo, e o `WriteCampaign` os remove antes de montar o e-mail.
+
+**Sem o Fabric configurado**, a execução continua bem-sucedida. Este é um exemplo de saída do ambiente do laboratório (`JULIE_DATA_MODE=demo`, prompt *Crie uma campanha para clientes que compraram bicicletas*):
 
 ```json
 {
   "campaignName": "Campanha da Contoso Retail (DADOS DE DEMONSTRAÇÃO)",
   "dataSource": "demo",
   "isDemoData": true,
-  "warning": "O Fabric SQL não está disponível (HTTP 400 (invalid_request_error: tool_user_error)). Estes clientes são fictícios.",
-  "messageCount": 3,
+  "warning": "JULIE_DATA_MODE=demo: o Fabric SQL não foi consultado. Estes clientes são fictícios. Eles foram filtrados para o segmento 'Bikes'.",
+  "messageCount": 1,
   "messages": [
-    { "to": "ana.torres@example.invalid",  "subject": "Ana, novidades em Bikes",        "body": "...Tour de France 2026..." },
-    { "to": "luis.garcia@example.invalid", "subject": "Luis, novidades em Clothing",    "body": "...semanas de moda de Nova York, Londres, Milão e Paris..." },
-    { "to": "mia.chen@example.invalid",    "subject": "Mia, novidades em Accessories",  "body": "...CES 2026, fones com IA, smartwatches de nova geração..." }
+    {
+      "to": "ana.torres@example.invalid",
+      "subject": "Ana, novidades em Bikes",
+      "body": "Olá Ana Torres, ... eventos do início de 2027, como o Rattlesnake Gravel Grind no Texas e o True Grit Epic em Utah, são uma ótima inspiração ... recomendamos a nossa Contoso Outdoor Road-250, bicicleta de estrada de alto desempenho, por $2,443.35 ... e a versátil Mountain-300 por $1,079.99 ..."
+    }
   ]
 }
 ```
 
-A metade de marketing funciona exatamente como funcionaria com dados reais — três clientes, três temas diferentes — enquanto `dataSource`, `isDemoData` e `warning` tornam impossível confundir o resultado com clientes reais.
+Os clientes de demonstração usam as categorias genéricas *Bikes*, *Clothing*, *Accessories* e *Components*. O catálogo agrupa seus produtos sob essas mesmas famílias (veja o *Catalog overview* dele), então até os clientes fictícios recebem recomendações reais. Com dados reais, `FavoriteCategory` é a categoria exata do banco de dados (*Road Bikes*, *Helmets*...), e o catálogo tem uma seção para cada uma.
+
+A metade de marketing funciona exatamente como funcionaria com dados reais, enquanto `dataSource`, `isDemoData` e `warning` tornam impossível confundir o resultado com clientes reais.
 
 Com `JULIE_DATA_MODE=real` a mesma situação falha em vez de continuar, com status `Failed` e o erro completo do `SqlExecutor`, que é o que você quer enquanto diagnostica a conexão:
 
 ```text
-[DEBUG] Status: Failed
-"Message": "{ \"error\": \"Validation Error\", \"message\": \"('HTTP error 400: Bad Request', ...
-            \"func_call_name\": \"sqlExecutor\", \"spec_id\": \"SqlExecutor\" ... }"
+  [Status] Failed
+  [Error] { "error": "Validation Error", "message": "('HTTP error 400: Bad Request', ...
+            "func_call_name": "sqlExecutor", "spec_id": "SqlExecutor" ... }
 ```
+
+> ⏱️ Cada cliente leva cerca de 15–25 segundos, porque o `MarketingAgent` chama o Web Search e o catálogo antes de escrever. Um segmento com muitos clientes leva proporcionalmente mais tempo: o laço é sequencial.
 
 ### Validação do laboratório
 
@@ -870,7 +1148,12 @@ O laboratório é considerado completo quando:
 - [ ] A `Julie` aparece como agente **hosted** com uma versão `active`.
 - [ ] A identidade da Julie possui a função `Foundry User` no projeto.
 - [ ] Os logs do agente mostram o grafo DOT impresso na inicialização, com os dois nós.
+- [ ] O deployer imprimiu `[Foundry IQ] Catálogo indexado: 10 chunks.` (o número exato pode variar em uma unidade) e `Knowledge base 'contoso-catalog-kb' pronta.`
+- [ ] No portal do Azure, o serviço de busca mostra a knowledge source `contoso-catalog-ks`, a knowledge base `contoso-catalog-kb` e um indexer cuja última execução foi bem-sucedida.
+- [ ] O `MarketingAgent` lista duas ferramentas MCP: `marketing-websearch` e `contoso-catalog`.
 - [ ] Um prompt de campanha devolve uma mensagem **por cliente**, cada uma sobre a sua própria categoria.
+- [ ] Cada mensagem recomenda **produtos e preços que existem no `product-catalog.md`** e não contém marcadores de citação.
+- [ ] Perguntar ao `MarketingAgent` sobre uma categoria que não está no catálogo (*Garden Tools*) produz uma mensagem **sem nenhum produto inventado**.
 - [ ] Com o Fabric configurado, a resposta carrega `"dataSource": "fabric"`.
 - [ ] Sem o Fabric, a execução continua bem-sucedida e carrega `"isDemoData": true` mais um aviso — nada é apresentado como real.
 
@@ -880,6 +1163,14 @@ O laboratório é considerado completo quando:
 
 | Sintoma | Causa | Solução |
 |---|---|---|
+| `[Foundry IQ] Não foi possível enviar o catálogo (403)` ou `Não foi possível criar a knowledge source (403)` | O seu usuário não tem as funções do Foundry IQ: *Owner* não inclui as funções dessas operações de dados | Execute o `assign-role.sh` ([Passo 3](#passo-3-dar-ao-seu-usuário-as-funções-do-foundry-iq)) e aguarde ~1 minuto |
+| `Configure SearchEndpoint e StorageAccountName em appsettings.json` | Os dois valores ainda são placeholders | Copie `Search Endpoint` e `Storage Account` do resumo da implantação ([Passo 1](#passo-1-configurar-appsettingsjson)) |
+| O envio falha com `ContainerNotFound` ou o host de busca não é resolvido | `SearchEndpoint` ou `StorageAccountName` do `appsettings.json` pertencem a outra implantação, ou a implantação não terminou | Compare-os com o resumo da implantação; se a implantação falhou, execute o script de implantação novamente com os mesmos parâmetros (é seguro repetir) |
+| A implantação falha com `ServiceQuotaExceeded` no serviço de busca | Você usou `-SearchSku free` e a assinatura já tem um serviço de busca gratuito | Implante com o padrão `basic`: `-SearchSku basic` |
+| `[Foundry IQ] O indexer terminou com status 'transientFailure'...` | A identidade do serviço de busca ainda não consegue ler o Blob ou chamar o modelo de embeddings (funções ainda se propagando) | Aguarde um minuto e execute `dotnet run` novamente; confirme que o deployment de embeddings existe e tem cota |
+| As mensagens da Julie não recomendam nenhum produto | O `MarketingAgent` manteve uma definição anterior, por exemplo porque você respondeu `n` quando o deployer perguntou se queria recriá-lo depois de alterar as ferramentas ou o prompt | Execute `dotnet run` e responda `s` para recriar o `MarketingAgent` |
+| As mensagens recomendam produtos que não estão no catálogo | O prompt perdeu a regra "Recomende SOMENTE produtos retornados pelo catálogo", ou você alterou o catálogo sem executar o deployer de novo | Restaure a regra; execute `dotnet run` para que o catálogo editado seja reindexado |
+| Os corpos dos e-mails contêm `【6:0†source】` | A limpeza `CitationMarker` da Julie foi removida | Restaure o `CitationMarker.Replace(...)` no `WriteCampaign` e execute `dotnet run` para implantar uma nova versão da Julie |
 | A resposta volta **vazia** mas nada falhou | `includeWorkflowOutputsInResponse` ficou no valor padrão `false` | Coloque `true` em `AsAIAgent(...)` |
 | `Workflow does not support ChatProtocol` | O nó inicial só aceita `List<ChatMessage>` | Faça o nó inicial herdar de `ChatProtocolExecutor`, que também trata `TurnToken` |
 | A campanha aparece **duas vezes** em uma resposta | Um nó agente reencaminhou as suas mensagens recebidas, então o grafo rodou pelo turno do usuário e de novo pela resposta | Envolva o agente dentro de um nó, ou defina `ForwardIncomingMessages = false` |

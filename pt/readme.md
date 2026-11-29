@@ -48,7 +48,7 @@ Exemplos de perguntas operacionais:
 
 O fluxo analítico responde a perguntas de caráter estratégico e exploratório. Aqui o objetivo não é explicar um caso pontual, mas identificar sinais relevantes que ajudem a priorizar ações e gerar planos concretos.
 
-Nesse fluxo, **Julie** (Foundry) atua como agente orquestrador de campanhas de marketing, definido como um `workflow`. Julie coordena um fluxo de 5 etapas: (1) extrai do prompt do usuário o filtro de segmento de clientes, (2) chama o **SqlAgent** para gerar a consulta T‑SQL correspondente, (3) executa o T‑SQL contra o banco de dados do Fabric por meio da ferramenta OpenAPI (`SqlExecutor` da Azure Function `FxContosoRetail`), (4) para cada cliente retornado, chama o **MarketingAgent** (que usa o Web Search para encontrar eventos relevantes e gerar uma mensagem de marketing personalizada) e (5) organiza tudo em um JSON de campanha de e‑mails.
+Nesse fluxo, **Julie** (Foundry) atua como agente orquestrador de campanhas de marketing, definido como um `workflow`. Julie coordena um fluxo de 5 etapas: (1) extrai do prompt do usuário o filtro de segmento de clientes, (2) chama o **SqlAgent** para gerar a consulta T‑SQL correspondente, (3) executa o T‑SQL contra o banco de dados do Fabric por meio da ferramenta OpenAPI (`SqlExecutor` da Azure Function `FxContosoRetail`), (4) para cada cliente retornado, chama o **MarketingAgent** (que usa o Web Search para encontrar eventos relevantes e o catálogo de produtos da Contoso no Foundry IQ para recomendar produtos reais, e gera uma mensagem de marketing personalizada) e (5) organiza tudo em um JSON de campanha de e‑mails.
 
 Exemplos de perguntas analíticas e de planejamento:
 
@@ -80,7 +80,7 @@ Você pode consultar a documentação completa aqui: [Database Documentation](./
 - **Anders (Executor Agent)**
   Executa ações operacionais chamando serviços externos por meio de uma ferramenta OpenAPI. Recebe dados de pedidos e chama o endpoint `OrdersReporter` da Azure Function `FxContosoRetail`, que gera um relatório HTML e o publica no Blob Storage, retornando a URL do documento. Usa o SDK `Azure.AI.Projects` com um modelo GPT‑5.1 para interpretar a solicitação, construir o payload JSON e orquestrar a chamada à API.
 - **Julie (Planner Agent)**
-  Agente orquestrador de campanhas de marketing definido como `kind: "workflow"`. Coordena três ferramentas: **SqlAgent** (`type: "agent"`), que gera consultas T‑SQL a partir de linguagem natural; uma Azure Function usada como ferramenta chamada **SqlExecutor** (`type: "openapi"`), que executa o SQL contra o banco de dados do Fabric (a mesma Function App `FxContosoRetail` utilizada anteriormente por Anders); e o **MarketingAgent** (`type: "agent"`), que usa o Web Search para encontrar eventos relevantes e gerar mensagens de marketing personalizadas por cliente. O resultado final é uma campanha em JSON com rascunhos de e‑mail prontos para envio.
+  Agente orquestrador de campanhas de marketing definido como `kind: "workflow"`. Coordena três ferramentas: **SqlAgent** (`type: "agent"`), que gera consultas T‑SQL a partir de linguagem natural; uma Azure Function usada como ferramenta chamada **SqlExecutor** (`type: "openapi"`), que executa o SQL contra o banco de dados do Fabric (a mesma Function App `FxContosoRetail` utilizada anteriormente por Anders); e o **MarketingAgent** (`type: "agent"`), que usa o Web Search para encontrar eventos relevantes e o catálogo de produtos da Contoso (uma base de conhecimento do Foundry IQ) para recomendar produtos reais, e gera mensagens de marketing personalizadas por cliente. O resultado final é uma campanha em JSON com rascunhos de e‑mail prontos para envio.
 
 ### <a id="capa-orquestacion"></a>Copilot Studio – Camada de orquestração
 
@@ -117,7 +117,7 @@ O workshop está dividido em laboratórios independentes, porém conectados, org
 
 - [Configuração de infraestrutura do Foundry](./labs/foundry/codespaces-setup.md)
 - [Lab 3 – Agente Anders: suporte a OpenAPI, implantação da Function App e execução do agente executor](./labs/foundry/lab03-anders-executor-agent.md)
-- [Lab 4 – Agente Julie: workflow agent com subagentes SqlAgent e MarketingAgent](./labs/foundry/lab04-julie-planner-agent.md)
+- [Lab 4 – Agente Julie: workflow agent hospedado com subagentes SqlAgent e MarketingAgent, Web Search e um catálogo de produtos no Foundry IQ](./labs/foundry/lab04-julie-planner-agent.md)
 
 ### 3. Laboratórios de Copilot Studio
 
@@ -156,17 +156,17 @@ Cada participante deve ter as seguintes ferramentas instaladas em sua máquina *
 
 | Ferramenta | Descrição | Download |
 |-----------|-----------|----------|
-| **.NET 8 SDK** | Compilar e executar as Azure Functions e os agentes do Foundry | [Download](https://dotnet.microsoft.com/download/dotnet/8.0) |
+| **SDK do .NET 10 (LTS)** | Compilar e executar as Azure Functions e os agentes do Foundry | [Download](https://dotnet.microsoft.com/download/dotnet/10.0) |
 | **Azure CLI** | Autenticar no Azure, implantar recursos e atribuir funções RBAC | [Instalar](https://learn.microsoft.com/cli/azure/install-azure-cli) |
-| **Azure Functions Core Tools v4** | Publicar Azure Functions no Azure | [Instalar](https://learn.microsoft.com/azure/azure-functions/functions-run-local#install-the-azure-functions-core-tools) |
+| **Azure Functions Core Tools v4 (versão atual)** | Executar Functions localmente ou publicar diretamente; não é necessário para os scripts que usam Azure CLI | [Instalar](https://learn.microsoft.com/azure/azure-functions/functions-run-local#install-the-azure-functions-core-tools) |
 | **PowerShell 7+** | Executar scripts de implantação de infraestrutura. **Obrigatório em todos os sistemas operacionais** (incluindo Windows). Não use o PowerShell 5.1. | [Instalar](https://learn.microsoft.com/powershell/scripting/install/installing-powershell) · Windows: `winget install Microsoft.PowerShell` |
 | **Git** | Clonar o repositório do workshop | [Download](https://git-scm.com/downloads) |
 | **VS Code** (recomendado) | Editor de código com extensões para Azure e .NET | [Download](https://code.visualstudio.com/) |
 
 > [!TIP]
-> Em **macOS**, você pode instalar todas as ferramentas com o Homebrew:
+> Em **macOS**, use o [instalador do .NET 10](https://dotnet.microsoft.com/download/dotnet/10.0) para a arquitetura do seu Mac. Instale as demais ferramentas com o Homebrew:
 > ```bash
-> brew install dotnet-sdk azure-cli azure-functions-core-tools@4 powershell git
+> brew install azure-cli azure-functions-core-tools@4 powershell git
 > brew install --cask visual-studio-code
 > ```
 
@@ -179,22 +179,25 @@ Cada participante deve ter as seguintes ferramentas instaladas em sua máquina *
 > sudo dpkg -i packages-microsoft-prod.deb && rm packages-microsoft-prod.deb
 > sudo apt-get update && sudo apt-get install -y powershell
 > # Outras ferramentas
-> sudo apt-get install -y dotnet-sdk-8.0 azure-cli git
+> sudo apt-get install -y azure-cli git
 > ```
 > Veja as instruções completas em: [Instalar o PowerShell no Linux](https://learn.microsoft.com/powershell/scripting/install/installing-powershell-on-linux)
+> Instale `dotnet-sdk-10.0` a partir da fonte de pacotes recomendada para sua distribuição no [guia de instalação do .NET no Linux](https://learn.microsoft.com/dotnet/core/install/linux).
 
 > [!TIP]
 > Em **Windows**, você pode instalar todas as ferramentas com o winget:
 > ```powershell
-> winget install Microsoft.DotNet.SDK.8 Microsoft.AzureCLI Microsoft.Azure.FunctionsCoreTools Microsoft.PowerShell Git.Git Microsoft.VisualStudioCode
+> winget install Microsoft.DotNet.SDK.10 Microsoft.AzureCLI Microsoft.Azure.FunctionsCoreTools Microsoft.PowerShell Git.Git Microsoft.VisualStudioCode
 > ```
 
 ### Verificar a instalação
 
-Depois de instalar, verifique se tudo está disponível executando estes comandos em um terminal:
+Depois de instalar, execute estes comandos a partir da raiz do repositório. O `global.json` do Foundry seleciona o SDK do .NET 10 mesmo se você tiver uma versão principal mais recente instalada.
 
 ```powershell
-dotnet --version        # Deve mostrar 8.x.x
+cd pt/labs/foundry
+dotnet --list-sdks
+dotnet --version        # Deve mostrar 10.0.xxx
 az --version            # Deve mostrar azure-cli 2.x.x
 func --version          # Deve mostrar 4.x.x
 pwsh --version          # Deve mostrar PowerShell 7.x.x (OBRIGATÓRIO em todos os sistemas operacionais)

@@ -22,7 +22,11 @@ param(
     [string]$FabricWarehouseSqlEndpoint = "",
 
     [Parameter(Mandatory = $false, HelpMessage = "Fabric Warehouse database name.")]
-    [string]$FabricWarehouseDatabase = ""
+    [string]$FabricWarehouseDatabase = "",
+
+    [Parameter(Mandatory = $false, HelpMessage = "Pricing tier of the Foundry IQ (Azure AI Search) service: free, basic (default) or standard. 'free' is limited to one service per subscription.")]
+    [ValidateSet("free", "basic", "standard")]
+    [string]$SearchSku = "basic"
 )
 
 $ErrorActionPreference = "Stop"
@@ -48,6 +52,9 @@ if ($PSVersionTable.PSVersion.Major -lt 7) {
 # Force UTF-8 in the console
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $OutputEncoding = [System.Text.Encoding]::UTF8
+
+. (Join-Path $PSScriptRoot "../dotnet-sdk.ps1")
+Assert-FoundryDotNetSdk
 
 # --- Check ExecutionPolicy ---
 $execPolicy = Get-ExecutionPolicy -Scope CurrentUser
@@ -108,8 +115,13 @@ Write-Host "  Tenant:         $TenantName" -ForegroundColor Yellow
 Write-Host "  Location:       $Location" -ForegroundColor Yellow
 Write-Host "  Resource Group: $ResourceGroupName" -ForegroundColor Yellow
 Write-Host "  Fabric SQL:     $(if ([string]::IsNullOrWhiteSpace($FabricWarehouseSqlEndpoint)) { '<skipped>' } else { $FabricWarehouseSqlEndpoint })" -ForegroundColor Yellow
-    Write-Host "  Fabric DB:      $(if ([string]::IsNullOrWhiteSpace($FabricWarehouseDatabase)) { '<skipped>' } else { $FabricWarehouseDatabase })" -ForegroundColor Yellow
+Write-Host "  Fabric DB:      $(if ([string]::IsNullOrWhiteSpace($FabricWarehouseDatabase)) { '<skipped>' } else { $FabricWarehouseDatabase })" -ForegroundColor Yellow
+Write-Host "  Search SKU:     $SearchSku" -ForegroundColor Yellow
 Write-Host ""
+
+if ($SearchSku -eq 'free') {
+    Write-Warning "SearchSku 'free' allows ONE Foundry IQ (Azure AI Search) service per subscription. If you already have one, the deployment fails with ServiceQuotaExceeded: use the default 'basic' instead."
+}
 
 $hasFabricSql = -not [string]::IsNullOrWhiteSpace($FabricWarehouseSqlEndpoint)
 $hasFabricDb = -not [string]::IsNullOrWhiteSpace($FabricWarehouseDatabase)
@@ -164,7 +176,7 @@ if (-not [string]::IsNullOrWhiteSpace($TenantName)) {
   "outputs": { "s": { "type": "string", "value": "[substring(uniqueString(parameters('t')),0,5)]" } }
 }
 '@
-    $suffixTempFileForPreserve = Join-Path $env:TEMP "suffix-calc-preserve.json"
+    $suffixTempFileForPreserve = Join-Path ([System.IO.Path]::GetTempPath()) "suffix-calc-preserve.json"
     [System.IO.File]::WriteAllText($suffixTempFileForPreserve, $suffixTemplateForPreserve, [System.Text.UTF8Encoding]::new($false))
     $suffixForNames = az deployment group create `
         --resource-group $ResourceGroupName `
@@ -203,7 +215,7 @@ $suffixTemplate = @'
   "outputs": { "s": { "type": "string", "value": "[substring(uniqueString(parameters('t')),0,5)]" } }
 }
 '@
-$suffixTempFile = Join-Path $env:TEMP "suffix-calc.json"
+$suffixTempFile = Join-Path ([System.IO.Path]::GetTempPath()) "suffix-calc.json"
 [System.IO.File]::WriteAllText($suffixTempFile, $suffixTemplate, [System.Text.UTF8Encoding]::new($false))
 $suffixResult = az deployment group create `
     --resource-group $ResourceGroupName `
@@ -268,7 +280,7 @@ while ($true) {
     az deployment group create `
         --resource-group $ResourceGroupName `
         --template-file $templateFile `
-        --parameters tenantName=$TenantName location=$Location fabricWarehouseSqlEndpoint=$FabricWarehouseSqlEndpoint fabricWarehouseDatabase=$FabricWarehouseDatabase fabricWarehouseConnectionString="$FabricWarehouseConnectionString" `
+        --parameters tenantName=$TenantName location=$Location searchSku=$SearchSku fabricWarehouseSqlEndpoint=$FabricWarehouseSqlEndpoint fabricWarehouseDatabase=$FabricWarehouseDatabase fabricWarehouseConnectionString="$FabricWarehouseConnectionString" `
         --name $deploymentName `
         --no-wait `
         --output none
@@ -389,7 +401,7 @@ $projectDir = Join-Path $projectDir "FxContosoRetail"
 $publishDir = Join-Path (Join-Path $projectDir "bin") "publish"
 
 Write-Host "  Building project..." -ForegroundColor Gray
-$publishOutput = dotnet publish $projectDir --configuration Release --output $publishDir 2>&1
+$publishOutput = Invoke-FoundryDotNet publish $projectDir --configuration Release --output $publishDir 2>&1
 if ($LASTEXITCODE -ne 0) {
     Write-Host "" 
     Write-Host "===== Build error details =====" -ForegroundColor Red
@@ -400,9 +412,11 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 # Create zip package for deployment
-$zipPath = Join-Path $env:TEMP "fxcontosoretail-publish.zip"
+$zipPath = Join-Path ([System.IO.Path]::GetTempPath()) "fxcontosoretail-publish.zip"
 if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
-Compress-Archive -Path "$publishDir\*" -DestinationPath $zipPath -Force
+# ZipFile (not Compress-Archive with a wildcard) because on Linux the wildcard skips dot-folders such as .azurefunctions
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[System.IO.Compression.ZipFile]::CreateFromDirectory($publishDir, $zipPath, [System.IO.Compression.CompressionLevel]::Optimal, $false)
 
 # Wait for the SCM endpoint to be resolvable via DNS (Flex Consumption takes a moment)
 $scmHost = "$functionAppName.scm.azurewebsites.net"
@@ -474,6 +488,8 @@ Write-Host "  API OrdersReporter:          $apiUrl" -ForegroundColor White
 Write-Host "  Foundry Project Endpoint:    $($outputs.foundryProjectEndpoint.value)" -ForegroundColor White
 Write-Host "  Subscription ID:             $($outputs.subscriptionId.value)" -ForegroundColor White
 Write-Host "  Resource Group:              $($outputs.resourceGroupName.value)" -ForegroundColor White
+Write-Host "  Search Service (Foundry IQ): $($outputs.searchServiceName.value) [$($outputs.searchSku.value)]" -ForegroundColor White
+Write-Host "  Search Endpoint:             $($outputs.searchEndpoint.value)" -ForegroundColor White
 if ($hasCompleteFabricConfig) {
     Write-Host "  Fabric SQL Connection:       updated from parameters" -ForegroundColor White
 }
