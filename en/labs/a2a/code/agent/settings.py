@@ -40,7 +40,7 @@ def _get_list(name: str) -> list[str]:
 
 @dataclass(frozen=True)
 class AzureOpenAISettings:
-    """Model connection settings (Azure OpenAI / Azure AI Foundry)."""
+    """Model connection settings (Azure OpenAI / Microsoft Foundry)."""
 
     endpoint: str = field(default_factory=lambda: _get_str("AZURE_OPENAI_ENDPOINT"))
     deployment_name: str = field(default_factory=lambda: _get_str("AZURE_OPENAI_DEPLOYMENT_NAME", "gpt-4o-mini"))

@@ -309,8 +309,8 @@ O resultado deve incluir estes recursos:
 | Storage Account     | `stcontosoretail{suffix}`       | Armazenamento para a Function App |
 | App Service Plan    | `asp-contosoretail-{suffix}`    | Plano de hospedagem Flex Consumption |
 | Function App        | `func-contosoretail-{suffix}`   | API da Contoso Retail (.NET 10, dotnet-isolated) |
-| AI Foundry Resource | `ais-contosoretail-{suffix}`    | AI Services + projetos Foundry com GPT-5.1 |
-| AI Foundry Project  | `aip-contosoretail-{suffix}`    | Projeto de trabalho no Foundry |
+| Foundry Resource    | `ais-contosoretail-{suffix}`    | AI Services + projetos Foundry com GPT-5.1 |
+| Foundry Project     | `aip-contosoretail-{suffix}`    | Projeto de trabalho no Foundry |
 | Serviço de busca (Foundry IQ) | `srch-contosoretail-{suffix}` | Serve o catálogo de produtos ao `MarketingAgent` (Lab 4) |
 
 > **Nota:** O Toolbox de Web Search e a base de conhecimento do Foundry IQ usados pelo `MarketingAgent` não aparecem aqui: não são recursos ARM, são criados automaticamente ao executar o `JulieAgent` (chamada de data-plane, assim como a criação de agentes).

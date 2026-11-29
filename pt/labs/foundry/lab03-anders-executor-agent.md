@@ -91,7 +91,7 @@ Para que Anders possa interagir com a API da Contoso Retail, definiremos uma **O
 #### Infraestrutura Azure
 
 - Ter concluído o **setup de infraestrutura** descrito no [Setup do Foundry](README.md)
-- Ter anotados **todos os valores gerados na implantação** da infraestrutura (nomes de recursos, URLs, sufixo, endpoint do AI Foundry, etc.)
+- Ter anotados **todos os valores gerados na implantação** da infraestrutura (nomes de recursos, URLs, sufixo, endpoint do Foundry, etc.)
 - Ter identificados estes 2 valores do Warehouse do Fabric (usados no setup atualizado):
     - `FabricWarehouseSqlEndpoint`
     - `FabricWarehouseDatabase`
@@ -458,14 +458,14 @@ Abra o arquivo `pt/labs/foundry/code/agents/AndersAgent/ms-foundry/appsettings.j
 
 ```json
 {
-  "FoundryProjectEndpoint": "<SEU-AI-FOUNDRY-PROJECT-ENDPOINT>",
+  "FoundryProjectEndpoint": "<SEU-FOUNDRY-PROJECT-ENDPOINT>",
   "ModelDeploymentName": "gpt-deployment",
   "FunctionAppBaseUrl": "https://func-contosoretail-<suffix>.azurewebsites.net/api"
 }
 ```
 
 > **Onde encontro esses valores?**
-> - **FoundryProjectEndpoint**: O `AI Foundry Endpoint` da saída da implantação.
+> - **FoundryProjectEndpoint**: O `Foundry Project Endpoint` da saída da implantação.
 > - **ModelDeploymentName**: `gpt-deployment` (nome do deployment criado pelo Bicep).
 > - **FunctionAppBaseUrl**: A URL da sua Function App + `/api`.
 

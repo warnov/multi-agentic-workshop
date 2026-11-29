@@ -245,7 +245,7 @@ module functionStorageRbac 'storage-rbac.bicep' = {
 }
 
 // ============================================================================
-// 7. AI Foundry Resource (CognitiveServices/accounts with allowProjectManagement)
+// 7. Foundry Resource (CognitiveServices/accounts with allowProjectManagement)
 // ============================================================================
 // This resource combines AI Services + Foundry Hub into a single resource.
 // Replaces the old Hub pattern (MachineLearningServices/workspaces kind:Hub).
@@ -271,7 +271,7 @@ resource aiFoundry 'Microsoft.CognitiveServices/accounts@2025-06-01' = {
 }
 
 // ============================================================================
-// 8. AI Foundry Project (direct child of the Foundry Resource)
+// 8. Foundry Project (direct child of the Foundry Resource)
 // ============================================================================
 
 resource aiProject 'Microsoft.CognitiveServices/accounts/projects@2025-06-01' = {

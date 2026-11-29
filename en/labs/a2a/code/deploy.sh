@@ -5,7 +5,7 @@
 # Prerequisites:
 #   * Azure CLI (az) >= 2.60 and logged in (`az login`)
 #   * The containerapp extension (installed automatically below)
-#   * An existing Azure OpenAI (or Azure AI Foundry) deployment
+#   * An existing Azure OpenAI (or Microsoft Foundry) deployment
 #
 # Usage:
 #   ./deploy.sh                       # deploy with defaults / environment overrides

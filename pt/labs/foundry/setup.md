@@ -151,8 +151,8 @@ O resultado deve conter estes elementos (os nomes podem variar):
 | Storage Account     | `stcontosoretail{suffix}`     | Armazenamento para a Function App                            |
 | App Service Plan    | `asp-contosoretail-{suffix}`  | Plano de hospedagem: Flex para Azure Functions               |
 | Function App        | `func-contosoretail-{suffix}` | API da Contoso Retail (.NET 10, dotnet-isolated)             |
-| AI Foundry Resource | `ais-contosoretail-{suffix}`  | Recurso unificado do AI Foundry (AI Services + gerenciamento de projetos) com modelo GPT-5.1 implantado |
-| AI Foundry Project  | `aip-contosoretail-{suffix}`  | Projeto de trabalho dentro do Foundry Resource               |
+| Foundry Resource    | `ais-contosoretail-{suffix}`  | Recurso unificado do Foundry (AI Services + gerenciamento de projetos) com modelo GPT-5.1 implantado |
+| Foundry Project     | `aip-contosoretail-{suffix}`  | Projeto de trabalho dentro do Foundry Resource               |
 | Serviço de busca (Foundry IQ) | `srch-contosoretail-{suffix}` | Serve o catálogo de produtos ao `MarketingAgent` (Lab 4). Camada definida com `-SearchSku`, `basic` por padrão |
 
 > 💰 **O Foundry IQ adiciona um recurso cobrado.** Com a camada `basic` padrão, custa cerca de US$ 2,5 por dia enquanto existir. Para evitar o custo você pode implantar com `-SearchSku free`, mas uma assinatura permite apenas **um** serviço de busca gratuito: se você já tiver um, a implantação falha com `ServiceQuotaExceeded`, então use o padrão. Apague o grupo de recursos ao terminar o workshop.

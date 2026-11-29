@@ -118,7 +118,7 @@ The workshop is divided into independent but connected labs, organized by archit
 - [Lab 1 – Environment setup: Fabric capacity, workspace, SQL database, and semantic model](./labs/fabric/lab01-data-setup.en.md)
 - [Lab 2 – Mark Agent: Data Agent over the retail semantic model](./labs/fabric/lab02-mark-facts-agent.en.md)
 
-### 2. Azure AI Foundry labs
+### 2. Microsoft Foundry labs
 
 - [Foundry infrastructure setup](./labs/foundry/codespaces-setup.md)
 - [Lab 3 – Anders Agent: OpenAPI support, Function App deployment, and executor agent run](./labs/foundry/lab03-anders-executor-agent.en.md)
