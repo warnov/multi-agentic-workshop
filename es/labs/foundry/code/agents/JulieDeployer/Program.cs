@@ -132,8 +132,8 @@ Console.WriteLine();
 // --- Helper para crear o reutilizar un agente (definición tipada) ---
 var agentsClient = projectClient.AgentAdministrationClient;
 
-// Versionar un agente legacy conserva la identidad compartida del
-// proyecto, por eso se borra el existente en lugar de versionarlo.
+// Un agente existente se borra y se recrea en lugar de versionarse, para que
+// siempre se aprovisione bajo el modelo de objetos actual con su propia identidad.
 async Task EnsureAgent(string agentName, ProjectsAgentDefinition agentDefinition)
 {
     Console.WriteLine($"[Foundry] Buscando agente '{agentName}'...");
@@ -167,14 +167,14 @@ async Task EnsureAgent(string agentName, ProjectsAgentDefinition agentDefinition
 
     Console.WriteLine($"[Foundry] Agente '{agentName}' creado (v{created.Version})");
 
-    // instance_identity es null en agentes legacy y no nulo en agentes con
-    // identidad propia de Entra, que es lo que sincroniza Agent 365.
+    // instance_identity no es nulo en los agentes con identidad propia de
+    // Entra, que es lo que sincroniza Agent 365.
     using var agentJson = JsonDocument.Parse(agentsClient.GetAgent(agentName).GetRawResponse().Content.ToString());
     var hasIdentity = agentJson.RootElement.TryGetProperty("instance_identity", out var identity)
                       && identity.ValueKind != JsonValueKind.Null;
     Console.WriteLine(hasIdentity
         ? $"[Foundry] {agentName} instance_identity: {identity}"
-        : $"[Foundry] {agentName} instance_identity: null/ausente -> agente legacy, NO se sincronizará con Agent 365.");
+        : $"[Foundry] {agentName} instance_identity: null/ausente -> el agente no tiene identidad propia, NO se sincronizará con Agent 365.");
 }
 
 
@@ -440,42 +440,6 @@ var hostedSourcePath = Path.GetFullPath(
 
 if (!Directory.Exists(hostedSourcePath))
     throw new DirectoryNotFoundException($"No se encontró el código del agente hospedado en {hostedSourcePath}");
-
-// El kind de un agente es inmutable: una Julie heredada del modelo de workflow
-// debe borrarse antes de poder recrearla como agente hospedado.
-try
-{
-    var existingJulie = agentsClient.GetAgent(julieAgentName);
-    using var julieJson = JsonDocument.Parse(existingJulie.GetRawResponse().Content.ToString());
-    var existingKind = julieJson.RootElement
-        .GetProperty("versions").GetProperty("latest")
-        .GetProperty("definition").GetProperty("kind").GetString();
-
-    if (existingKind == "hosted")
-    {
-        Console.WriteLine($"[Foundry] El agente '{julieAgentName}' ya es hospedado. Se añadirá una nueva versión.");
-    }
-    else
-    {
-        Console.WriteLine($"[Foundry] El agente '{julieAgentName}' existe con kind '{existingKind}', que no se puede cambiar sobre la marcha.");
-        Console.Write($"[Foundry] ¿Borrar '{julieAgentName}' y volver a desplegarlo como agente hospedado? (s/N): ");
-        var julieAnswer = Console.ReadLine()?.Trim();
-        var recreateJulie = string.Equals(julieAnswer, "s", StringComparison.OrdinalIgnoreCase)
-                         || string.Equals(julieAnswer, "si", StringComparison.OrdinalIgnoreCase)
-                         || string.Equals(julieAnswer, "sí", StringComparison.OrdinalIgnoreCase);
-
-        if (!recreateJulie)
-            throw new InvalidOperationException(
-                $"Hay que borrar '{julieAgentName}' antes de poder desplegarlo como agente hospedado.");
-
-        agentsClient.DeleteAgent(julieAgentName);
-        Console.WriteLine($"[Foundry] Agente '{julieAgentName}' borrado.");
-    }
-}
-catch (ClientResultException ex) when (ex.Status == 404)
-{
-    Console.WriteLine($"[Foundry] Agente '{julieAgentName}' no encontrado. Se creará uno nuevo.");
-}
 
 Console.WriteLine($"[Foundry] Subiendo el código del agente hospedado Julie desde {hostedSourcePath}...");
 

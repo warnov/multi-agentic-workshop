@@ -157,8 +157,6 @@ O workflow oferece três modos de dados:
 
 Os clientes de demonstração usam endereços `@example.invalid`, e a resposta inclui os campos `dataSource`, `isDemoData` e `warning` para que os dados de teste não sejam confundidos com dados de produção.
 
-> **Requisito sobre o tipo de agente:** o `kind` de um agente é imutável. Se um agente existente tiver outro tipo, o deployer o recria como agente hospedado.
-
 ## Continuidade da configuração
 
 Este laboratório assume que você já completou:
@@ -982,10 +980,9 @@ Ao iniciar, o programa:
 2. Cria (ou reutiliza) o Toolbox de Web Search.
 3. **Prepara a base de conhecimento do Foundry IQ**: envia o catálogo, cria a knowledge source e a knowledge base, e espera a indexação terminar.
 4. Cria `SqlAgent` e `MarketingAgent`. Se eles já existem (por exemplo, ao executar o programa de novo), pergunta se você quer recriá-los: responda `n` para mantê-los, ou `s` depois de alterar o prompt ou as ferramentas de um agente para que a nova definição seja implantada.
-5. Verifica o `kind` da `Julie` existente. Se ela ainda for um `workflow`, pede permissão para apagá-la, porque o `kind` não pode ser alterado no lugar.
-6. Envia a pasta `JulieHosted` e aguarda o Foundry compilar e provisionar.
-7. Atribui a função `Foundry User` à nova identidade da Julie.
-8. Abre um chat interativo no terminal.
+5. Envia a pasta `JulieHosted` e aguarda o Foundry compilar e provisionar.
+6. Atribui a função `Foundry User` à nova identidade da Julie.
+7. Abre um chat interativo no terminal.
 
 Saída esperada:
 
@@ -1006,7 +1003,6 @@ Saída esperada:
 [Foundry] Procurando o agente 'MarketingAgent'...
 [Foundry] Agente 'MarketingAgent' não encontrado. Um novo será criado.
 [Foundry] Agente 'MarketingAgent' criado (v1)
-[Foundry] Agente 'Julie' não encontrado. Um novo será criado.
 [Foundry] Enviando o código do agente hospedado Julie a partir de .../JulieHosted...
 [Foundry] Versão 1 da Julie criada. Aguardando o provisionamento...
 [Foundry] Status do provisionamento: creating (1/60)
@@ -1181,7 +1177,6 @@ O laboratório é considerado completo quando:
 | O build remoto falha com `MSB3030` | O projeto referencia uma subpasta que não é enviada (por exemplo `Properties/`) | Remova os arquivos remanescentes gerados por `dotnet new web` |
 | `NU1605` package downgrade | `Azure.AI.Projects 2.1.0-beta.4` do quickstart | Use `3.0.0-beta.2` nos dois projetos |
 | `CS8802` múltiplos pontos de entrada | `JulieHosted` aninhado dentro de `JulieDeployer` | Mantenha o `JulieHosted` como pasta irmã |
-| A Julie não consegue mudar de workflow para hosted | O `kind` de um agente é imutável | Deixe o deployer apagar e recriar o objeto agente |
 
 ---
 

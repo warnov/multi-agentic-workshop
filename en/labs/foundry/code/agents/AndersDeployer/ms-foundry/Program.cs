@@ -102,8 +102,8 @@ AIProjectClient projectClient = new(
 
 var agentsClient = projectClient.AgentAdministrationClient;
 
-// Adding a version to a legacy agent object keeps the shared project
-// identity, so an existing agent is deleted instead of versioned.
+// An existing agent is deleted and recreated instead of versioned, so that it
+// is always provisioned under the current object model with its own identity.
 bool shouldCreateAgent = true;
 
 Console.WriteLine($"[Foundry] Searching for existing agent '{agentName}'...");
@@ -156,8 +156,8 @@ if (shouldCreateAgent)
     Console.WriteLine($"[Foundry] Agent created: {created.Name} (v{created.Version})");
 }
 
-// instance_identity is null on legacy agents and non-null on agents that
-// carry their own Entra identity, which is what Agent 365 syncs.
+// instance_identity is non-null on agents that carry their own Entra
+// identity, which is what Agent 365 syncs.
 var agentRecord = agentsClient.GetAgent(agentName);
 using (var agentJson = JsonDocument.Parse(agentRecord.GetRawResponse().Content.ToString()))
 {
@@ -165,7 +165,7 @@ using (var agentJson = JsonDocument.Parse(agentRecord.GetRawResponse().Content.T
                       && identity.ValueKind != JsonValueKind.Null;
     Console.WriteLine(hasIdentity
         ? $"[Foundry] instance_identity: {identity}"
-        : "[Foundry] instance_identity: null/absent -> legacy agent, it will NOT sync to Agent 365.");
+        : "[Foundry] instance_identity: null/absent -> the agent has no identity of its own, it will NOT sync to Agent 365.");
 }
 
 // =====================================================================

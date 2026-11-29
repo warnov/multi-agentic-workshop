@@ -18,6 +18,13 @@ invented recipients, and the comparisons with Grounding with Bing Search. The
 Toolbox description created by `JulieDeployer` no longer mentions it either. The
 Spanish deck notes got the same treatment. History belongs in this file.
 
+The same clean cut applies to code: `JulieDeployer` no longer carries the path that
+asked to delete and recreate a Julie of another kind (an agent's kind cannot be changed in
+place), nor the three places in the Lab 4 guide that described it. A Julie that still
+exists with another kind must now be deleted by hand in the portal before deploying. The
+remaining "legacy agent" wording in both deployers now says what is meant: the agent has
+no identity of its own.
+
 ## [Naming] — 2026-11-29: `JulieAgent` and `AndersAgent` become `JulieDeployer` and `AndersDeployer`
 
 The two console apps that provision the agents and chat with them were named like

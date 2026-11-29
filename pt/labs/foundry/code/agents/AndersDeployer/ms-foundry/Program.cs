@@ -101,8 +101,8 @@ AIProjectClient projectClient = new(
 
 var agentsClient = projectClient.AgentAdministrationClient;
 
-// Versionar um agente legacy mantém a identidade compartilhada do
-// projeto, por isso o agente existente é excluído em vez de versionado.
+// Um agente existente é apagado e recriado em vez de versionado, para que
+// seja sempre provisionado sob o modelo de objetos atual com a sua própria identidade.
 bool shouldCreateAgent = true;
 
 Console.WriteLine($"[Foundry] Procurando agente existente '{agentName}'...");
@@ -155,8 +155,8 @@ if (shouldCreateAgent)
     Console.WriteLine($"[Foundry] Agente criado: {created.Name} (v{created.Version})");
 }
 
-// instance_identity é null em agentes legacy e não nulo em agentes com
-// identidade própria do Entra, que é o que o Agent 365 sincroniza.
+// instance_identity não é nulo em agentes com identidade própria do
+// Entra, que é o que o Agent 365 sincroniza.
 var agentRecord = agentsClient.GetAgent(agentName);
 using (var agentJson = JsonDocument.Parse(agentRecord.GetRawResponse().Content.ToString()))
 {
@@ -164,7 +164,7 @@ using (var agentJson = JsonDocument.Parse(agentRecord.GetRawResponse().Content.T
                       && identity.ValueKind != JsonValueKind.Null;
     Console.WriteLine(hasIdentity
         ? $"[Foundry] instance_identity: {identity}"
-        : "[Foundry] instance_identity: null/ausente -> agente legacy, NÃO será sincronizado com o Agent 365.");
+        : "[Foundry] instance_identity: null/ausente -> o agente não tem identidade própria, NÃO será sincronizado com o Agent 365.");
 }
 
 // =====================================================================
