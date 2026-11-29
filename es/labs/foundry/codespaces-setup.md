@@ -330,7 +330,9 @@ Qué es cada fila:
 
 > **Nota:** El Toolbox de Web Search y la base de conocimiento de Foundry IQ que usa `MarketingAgent` no aparecen aquí: no son recursos ARM, se crean automáticamente al ejecutar `JulieDeployer` (llamada de data-plane, igual que la creación de agentes).
 
-> **Nota:** El `{suffix}` es un identificador único de 5 caracteres generado automáticamente a partir del ID de tu suscripción. Esto garantiza que los nombres de recursos no colisionen entre participantes.
+> **Nota:** El `{suffix}` es un identificador único de 5 caracteres. El script lo genera al azar cuando crea el grupo de recursos y lo guarda en el tag `suffix` del grupo, así que si lo ejecutas de nuevo sobre el mismo grupo, actualiza los mismos recursos. Esto garantiza que los nombres de recursos no colisionen entre participantes.
+
+> **¿Quieres empezar de cero?** Elimina el grupo de recursos **completo** (`az group delete --name rg-contoso-retail --yes`) y vuelve a ejecutar el script: crea el grupo con un sufijo nuevo, así que todos los recursos reciben nombres nuevos. No elimines solo el recurso de Foundry para volver a crearlo con el mismo nombre: Julie (un agente hospedado) no funciona en un recurso de Foundry creado de nuevo con el nombre de uno eliminado. Consulta [Limpieza y redespliegue de Microsoft Foundry](setup/solucion-problemas-foundry.md).
 
 ---
 

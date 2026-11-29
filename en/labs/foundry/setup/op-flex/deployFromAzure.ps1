@@ -14,13 +14,11 @@
 #   ./deployFromAzure.ps1
 #   ./deployFromAzure.ps1 -FabricWarehouseSqlEndpoint "<endpoint>" -FabricWarehouseDatabase "<db>"
 #   ./deployFromAzure.ps1 -Location "eastus" -FabricWarehouseSqlEndpoint "<endpoint>" -FabricWarehouseDatabase "<db>"
-# TenantName is optional: shown on screen only, does not affect created resources.
+# The 5-character suffix of the resource names is generated when the resource group is created
+# and kept in the group's 'suffix' tag (see ../resource-suffix.ps1).
 # ============================================================================
 
 param(
-    [Parameter(Mandatory = $false, HelpMessage = "Optional descriptive label (e.g. attendee tenant number). Displayed on screen only.")]
-    [string]$TenantName = "",
-
     [Parameter(Mandatory = $false, HelpMessage = "Azure region (default: eastus).")]
     [string]$Location = "eastus",
 
@@ -44,6 +42,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 . (Join-Path $PSScriptRoot "../dotnet-sdk.ps1")
+. (Join-Path $PSScriptRoot "../resource-suffix.ps1")
 Assert-FoundryDotNetSdk
 
 Write-Host "Press Enter for default." -ForegroundColor DarkGray
@@ -85,7 +84,6 @@ Write-Host " Plan: Flex Consumption (FC1 / Linux)" -ForegroundColor Cyan
 Write-Host " Mode: Azure Cloud Shell" -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host ""
-Write-Host "  Tenant:         $TenantName" -ForegroundColor Yellow
 Write-Host "  Location:       $Location" -ForegroundColor Yellow
 Write-Host "  Resource Group: $ResourceGroupName" -ForegroundColor Yellow
 Write-Host "  Fabric SQL:     $(if ([string]::IsNullOrWhiteSpace($FabricWarehouseSqlEndpoint)) { '<omitted>' } else { $FabricWarehouseSqlEndpoint })" -ForegroundColor Yellow
@@ -120,16 +118,13 @@ if (-not $account) {
 Write-Host "  Subscription: $($account.name) ($($account.id))" -ForegroundColor Gray
 
 # --- 2. Create Resource Group ---
-Write-Host "[2/5] Creating Resource Group '$ResourceGroupName'..." -ForegroundColor Green
-az group create --name $ResourceGroupName --location $Location --output none
-Write-Host "  Resource Group ready." -ForegroundColor Gray
+# A new group gets a new random suffix (and therefore new resource names); an existing group keeps its own.
+Write-Host "[2/5] Preparing Resource Group '$ResourceGroupName'..." -ForegroundColor Green
+$suffix = Resolve-ResourceSuffix -ResourceGroupName $ResourceGroupName -Location $Location
+Write-Host "  Resource Group ready. Suffix: $suffix" -ForegroundColor Gray
 
-# Unique suffix used only to probe for an existing Function App name before deployment.
-# NOTE: Bicep derives the real suffix via uniqueString(subscriptionId), which produces a different value.
-$suffixForNames = $account.id.Replace('-', '').Substring(0, 5).ToLower()
-
-if (-not $hasCompleteFabricConfig -and -not [string]::IsNullOrWhiteSpace($suffixForNames)) {
-    $existingFunctionAppName = "func-contosoretail-$suffixForNames"
+if (-not $hasCompleteFabricConfig) {
+    $existingFunctionAppName = "func-contosoretail-$suffix"
     $existingConnection = az functionapp config appsettings list `
         --resource-group $ResourceGroupName `
         --name $existingFunctionAppName `
@@ -162,13 +157,13 @@ if (-not (Test-Path $templateFile)) {
 az deployment group create `
     --resource-group $ResourceGroupName `
     --template-file $templateFile `
-    --parameters location=$Location tenantName=$TenantName gptDeploymentCapacity=$GptDeploymentCapacity searchSku=$SearchSku fabricWarehouseSqlEndpoint=$FabricWarehouseSqlEndpoint fabricWarehouseDatabase=$FabricWarehouseDatabase fabricWarehouseConnectionString="$FabricWarehouseConnectionString" `
+    --parameters location=$Location suffix=$suffix gptDeploymentCapacity=$GptDeploymentCapacity searchSku=$SearchSku fabricWarehouseSqlEndpoint=$FabricWarehouseSqlEndpoint fabricWarehouseDatabase=$FabricWarehouseDatabase fabricWarehouseConnectionString="$FabricWarehouseConnectionString" `
     --name $deploymentName `
     --no-wait `
     --output none
 
 if ($LASTEXITCODE -ne 0) {
-    Write-Error "Could not start the deployment. Verify there are no soft-deleted resources (az cognitiveservices account list-deleted)."
+    Write-Error "Could not start the deployment. Check the error shown above."
     exit 1
 }
 

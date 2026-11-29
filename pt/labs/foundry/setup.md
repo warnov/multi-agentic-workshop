@@ -55,8 +55,6 @@ Antes de iniciar os laboratórios, cada participante precisa implantar a infraes
   
 - Uma **assinatura do Azure** ativa na qual você tenha **Owner**, ou então **Contributor** junto com **User Access Administrator**. A implantação cria atribuições de função para a identidade gerenciada da Function App, e Contributor sozinho não consegue criá-las.
 
-   - Quando seu tenant estiver pronto para trabalhar, anote o **número do tenant temporário** atribuído: se o usuário atribuído for usuario@azurehol3387.com, então seu número de tenant é 3387.
-
 - Os valores de conexão e banco de dados no Microsoft Fabric. Para obtê-los, siga [este](./setup/sql-parameters.md) guia.
 
 
@@ -95,12 +93,11 @@ cd pt/labs/foundry/setup/op-flex
 pwsh ./deploy.ps1
 ```
 
-> **Atualizando uma implantação existente do workshop?** Execute novamente o mesmo script com o nome do tenant, o grupo de recursos e as opções de implantação originais. O script atualiza o runtime da Function App e publica o ZIP do .NET 10 na mesma execução. Não basta publicar o ZIP se o aplicativo ainda estiver configurado para .NET 8.
+> **Atualizando uma implantação existente do workshop?** Execute novamente o mesmo script com o mesmo grupo de recursos e as mesmas opções de implantação. O grupo de recursos mantém o seu sufixo, então o script atualiza os mesmos recursos. O script atualiza o runtime da Function App e publica o ZIP do .NET 10 na mesma execução. Não basta publicar o ZIP se o aplicativo ainda estiver configurado para .NET 8.
 
 Após isso, o script solicitará interativamente os parâmetros da sua implantação. Pressione **Enter** para aceitar o valor padrão no caso da zona e grupo de recursos. Aqui você pode ver um exemplo de execução:
 
 ```text
-TenantName: 3345
 Pressione Enter para o padrão.
 Location [eastus]: 
 ResourceGroupName [rg-contoso-retail]: 
@@ -117,7 +114,6 @@ A seguinte confirmação será apresentada:
  Plano: Flex Consumption (FC1 / Linux)
 ========================================
 
-  Tenant:         3345
   Location:       eastus
   Resource Group: rg-contoso-retail
   Fabric SQL:     kqbvkknqlijebcyrtw2rgtsx2e-dvthxhg2tsuurev2kck26gww4q.database.fabric.microsoft.com
@@ -157,7 +153,9 @@ O resultado deve conter estes elementos (os nomes podem variar):
 
 > 💰 **O Foundry IQ adiciona um recurso cobrado.** Com a camada `basic` padrão, custa cerca de US$ 2,5 por dia enquanto existir. Para evitar o custo você pode implantar com `-SearchSku free`, mas uma assinatura permite apenas **um** serviço de busca gratuito: se você já tiver um, a implantação falha com `ServiceQuotaExceeded`, então use o padrão. Apague o grupo de recursos ao terminar o workshop.
 
-> **Nota:** O `{suffix}` é um identificador único de 5 caracteres gerado automaticamente a partir do número de tenant fornecido. Isso garante que os nomes dos recursos não colidam entre participantes.
+> **Nota:** O `{suffix}` é um identificador único de 5 caracteres. O script de setup o gera de forma aleatória quando cria o grupo de recursos e o guarda na tag `suffix` do grupo; assim, executar o script novamente no mesmo grupo atualiza os mesmos recursos. Isso garante que os nomes dos recursos não colidam entre participantes.
+
+> **Quer recomeçar do zero?** Exclua o grupo de recursos **inteiro** e execute o script novamente: ele cria o grupo com um novo sufixo, então todos os recursos recebem nomes novos. Não exclua apenas o recurso do Foundry para recriá-lo com o mesmo nome: a Julie (um agente hospedado) não funciona em um recurso do Foundry criado novamente com o nome de um recurso excluído. Veja [Limpeza e reimplantação do Microsoft Foundry](setup/solucao-de-problemas-foundry.md).
 
 > **Nota:** O Toolbox de Web Search e a base de conhecimento do Foundry IQ usados pelo `MarketingAgent` não aparecem aqui: não são recursos ARM, são criados automaticamente quando o `JulieDeployer` é executado (uma chamada de data-plane, assim como criar um agente).
 

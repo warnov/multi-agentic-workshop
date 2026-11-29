@@ -117,7 +117,7 @@ The environment is ready for the next steps.
 
 ### Step 4: Authenticate with Azure
 
-> ℹ️ **Your unique resource suffix is generated automatically** from your Azure subscription ID (a globally unique UUID). You don't need to enter any tenant number or manual identifier.
+> ℹ️ **Your unique resource suffix is generated automatically.** The script creates it at random when it creates the resource group and keeps it in the group's `suffix` tag. You don't need to enter any tenant number or manual identifier.
 
 ---
 
@@ -327,7 +327,9 @@ What each row is:
 
 > **Note:** The Web Search Toolbox and the Foundry IQ knowledge base used by `MarketingAgent` don't appear here: they aren't ARM resources, they are created automatically when `JulieDeployer` runs (a data-plane call, same as agent creation).
 
-> **Note:** The `{suffix}` is a unique 5-character identifier generated automatically from your subscription ID. This ensures that resource names don't collide between participants.
+> **Note:** The `{suffix}` is a unique 5-character identifier. The script generates it at random when it creates the resource group and keeps it in the group's `suffix` tag, so running it again on the same group updates the same resources. This ensures that resource names don't collide between participants.
+
+> **Starting over?** Delete the **whole** resource group (`az group delete --name rg-contoso-retail --yes`) and run the script again: it creates the group with a new suffix, so every resource gets a new name. Do not delete only the Foundry resource and recreate it with the same name: Julie (a hosted agent) does not work on a Foundry resource created again with the name of a deleted one. See [Microsoft Foundry cleanup and redeployment](setup/foundry-troubleshooting.md).
 
 ---
 

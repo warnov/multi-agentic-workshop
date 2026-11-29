@@ -4,15 +4,17 @@
   "metadata": {
     "_generator": {
       "name": "bicep",
-      "version": "0.42.1.51946",
-      "templateHash": "15854720323826835636"
+      "version": "0.49.2.45890",
+      "templateHash": "4356636615226490503"
     }
   },
   "parameters": {
-    "tenantName": {
+    "suffix": {
       "type": "string",
+      "minLength": 5,
+      "maxLength": 5,
       "metadata": {
-        "description": "Nombre del tenant temporal asignado al attendee (ej: \"contoso-abc123tenant\")."
+        "description": "Sufijo único de 5 caracteres de los nombres de los recursos (letras minúsculas y dígitos). Los scripts de despliegue lo generan una sola vez por resource group."
       }
     },
     "location": {
@@ -113,13 +115,12 @@
     }
   },
   "variables": {
-    "suffix": "[substring(uniqueString(parameters('tenantName')), 0, 5)]",
-    "storageAccountName": "[format('stcontosoretail{0}', variables('suffix'))]",
-    "appServicePlanName": "[format('asp-contosoretail-{0}', variables('suffix'))]",
-    "functionAppName": "[format('func-contosoretail-{0}', variables('suffix'))]",
-    "aiFoundryName": "[format('ais-contosoretail-{0}', variables('suffix'))]",
-    "aiProjectName": "[format('aip-contosoretail-{0}', variables('suffix'))]",
-    "searchServiceName": "[format('srch-contosoretail-{0}', variables('suffix'))]",
+    "storageAccountName": "[format('stcontosoretail{0}', parameters('suffix'))]",
+    "appServicePlanName": "[format('asp-contosoretail-{0}', parameters('suffix'))]",
+    "functionAppName": "[format('func-contosoretail-{0}', parameters('suffix'))]",
+    "aiFoundryName": "[format('ais-contosoretail-{0}', parameters('suffix'))]",
+    "aiProjectName": "[format('aip-contosoretail-{0}', parameters('suffix'))]",
+    "searchServiceName": "[format('srch-contosoretail-{0}', parameters('suffix'))]",
     "knowledgeContainerName": "knowledge",
     "knowledgeBaseName": "contoso-catalog-kb",
     "knowledgeBaseConnectionName": "foundryiq-kb-connection",
@@ -422,8 +423,8 @@
           "metadata": {
             "_generator": {
               "name": "bicep",
-              "version": "0.42.1.51946",
-              "templateHash": "4033055846027908266"
+              "version": "0.49.2.45890",
+              "templateHash": "7954170896580284193"
             }
           },
           "parameters": {
@@ -486,7 +487,7 @@
   "outputs": {
     "suffix": {
       "type": "string",
-      "value": "[variables('suffix')]"
+      "value": "[parameters('suffix')]"
     },
     "storageAccountName": {
       "type": "string",

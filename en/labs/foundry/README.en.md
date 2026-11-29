@@ -61,7 +61,6 @@ The project offers **two deployment options** located in sibling folders under `
 - **.NET 10 SDK (LTS)** installed ([download](https://dotnet.microsoft.com/download/dotnet/10.0)). Run `dotnet --version` from `en/labs/foundry` to confirm that the selected SDK is `10.0.xxx`.
 - **PowerShell** 7+ (all platforms). Do not use PowerShell 5.1.
 - An active **Azure subscription** where you hold **Owner**, or **Contributor** together with **User Access Administrator**. The deployment creates role assignments for the Function App managed identity, and Contributor on its own cannot create them.
-- The assigned **temporary tenant name**
 - (Optional) Fabric Warehouse values:
    - `FabricWarehouseSqlEndpoint`
    - `FabricWarehouseDatabase`
@@ -138,7 +137,7 @@ Both options provision the following resources within the Resource Group `rg-con
 | Blob Container | `reports` | Container for generated reports |
 | Blob Container | `knowledge` | Container for the product catalog that Foundry IQ indexes (Lab 4) |
 
-> **Note:** The `{suffix}` is a unique 5-character identifier automatically generated from your tenant name. This ensures resource names do not collide between participants.
+> **Note:** The `{suffix}` is a unique 5-character identifier. The setup script generates it at random when it creates the Resource Group and keeps it in the group's `suffix` tag, so running the script again on the same group updates the same resources. If you delete the Resource Group and run the script again, you get a new suffix and new resource names. This ensures resource names do not collide between participants.
 
 ---
 
@@ -148,7 +147,6 @@ Both scripts (`op-flex/deploy.ps1` and `op-consumption/deploy.ps1`) accept the s
 
 | Parameter | Required | Default | Description |
 |-----------|:-----------:|---------|-------------|
-| `-TenantName` | **Yes** | — | Name of the temporary tenant assigned to the participant. Used to generate a unique 5-character suffix. |
 | `-Location` | No | `eastus` | Azure region where resources are deployed. |
 | `-ResourceGroupName` | No | `rg-contoso-retail` | Name of the Resource Group. |
 | `-FabricWarehouseSqlEndpoint` | No | *(empty)* | SQL endpoint of the Fabric Warehouse (no protocol, no port). Example: `xyz.datawarehouse.fabric.microsoft.com` |
@@ -157,10 +155,10 @@ Both scripts (`op-flex/deploy.ps1` and `op-consumption/deploy.ps1`) accept the s
 
 #### Interactive behavior
 
-If you run the script with only `-TenantName`:
+If you run the script without parameters:
 
 ```bash
-pwsh ./deploy.ps1 -TenantName "your-temporary-tenant"
+pwsh ./deploy.ps1
 ```
 
 The script will prompt you interactively for the optional parameters. Press **Enter** to accept the default value shown in brackets:
@@ -187,7 +185,6 @@ If you pass all parameters via the command line, the script will not prompt for 
 
 ```bash
 pwsh ./deploy.ps1 \
-  -TenantName "your-temporary-tenant" \
   -Location "eastus" \
   -ResourceGroupName "rg-contoso-retail" \
   -FabricWarehouseSqlEndpoint "xyz.datawarehouse.fabric.microsoft.com" \
@@ -214,11 +211,10 @@ Modern Linux-based model with Managed Identity authentication. The Storage Accou
    cd en/labs/foundry/setup/op-flex
    ```
 
-3. **Run the deployment script** with your tenant name (and optionally the Fabric parameters):
+3. **Run the deployment script** (optionally with the Fabric parameters):
 
    ```bash
    pwsh ./deploy.ps1 \
-     -TenantName "your-temporary-tenant" \
      -FabricWarehouseSqlEndpoint "<endpoint-sql-fabric>" \
      -FabricWarehouseDatabase "<database-warehouse>"
    ```
@@ -226,7 +222,7 @@ Modern Linux-based model with Managed Identity authentication. The Storage Accou
     You can also run just:
 
     ```bash
-    pwsh ./deploy.ps1 -TenantName "your-temporary-tenant"
+    pwsh ./deploy.ps1
     ```
 
 4. **Review the output.** When finished, the script displays the names and URLs of all created resources. Take note of these values, as you will need them in the labs.
@@ -245,11 +241,10 @@ This alternative is available in the Spanish workshop folder only. It uses .NET 
    cd es/labs/foundry/setup/op-consumption
    ```
 
-3. **Run the deployment script** with your tenant name (and optionally the Fabric parameters):
+3. **Run the deployment script** (optionally with the Fabric parameters):
 
    ```bash
    pwsh ./deploy.ps1 \
-     -TenantName "your-temporary-tenant" \
      -FabricWarehouseSqlEndpoint "<endpoint-sql-fabric>" \
      -FabricWarehouseDatabase "<database-warehouse>"
    ```
@@ -257,7 +252,7 @@ This alternative is available in the Spanish workshop folder only. It uses .NET 
     You can also run just:
 
     ```bash
-    pwsh ./deploy.ps1 -TenantName "your-temporary-tenant"
+    pwsh ./deploy.ps1
     ```
 
 4. **Review the output.** When finished, the script displays the names and URLs of all created resources.

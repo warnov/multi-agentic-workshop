@@ -117,7 +117,7 @@ O ambiente está pronto para os próximos passos.
 
 ### Passo 4: Autenticar-se no Azure
 
-> ℹ️ **O sufixo único dos seus recursos é gerado automaticamente** a partir do ID da sua assinatura do Azure (um UUID globalmente único). Não é necessário informar nenhum número de tenant ou identificador manual.
+> ℹ️ **O sufixo único dos seus recursos é gerado automaticamente.** O script o cria de forma aleatória quando cria o grupo de recursos e o guarda na tag `suffix` do grupo. Não é necessário informar nenhum número de tenant ou identificador manual.
 
 ---
 
@@ -333,7 +333,9 @@ O que é cada linha:
 
 > **Nota:** O Toolbox de Web Search e a base de conhecimento do Foundry IQ usados pelo `MarketingAgent` não aparecem aqui: não são recursos ARM, são criados automaticamente ao executar o `JulieDeployer` (chamada de data-plane, assim como a criação de agentes).
 
-> **Nota:** O `{suffix}` é um identificador único de 5 caracteres gerado automaticamente a partir do ID da sua assinatura. Isso garante que os nomes dos recursos não colidam entre participantes.
+> **Nota:** O `{suffix}` é um identificador único de 5 caracteres. O script o gera de forma aleatória quando cria o grupo de recursos e o guarda na tag `suffix` do grupo; assim, executá-lo novamente no mesmo grupo atualiza os mesmos recursos. Isso garante que os nomes dos recursos não colidam entre participantes.
+
+> **Quer recomeçar do zero?** Exclua o grupo de recursos **inteiro** (`az group delete --name rg-contoso-retail --yes`) e execute o script novamente: ele cria o grupo com um novo sufixo, então todos os recursos recebem nomes novos. Não exclua apenas o recurso do Foundry para recriá-lo com o mesmo nome: a Julie (um agente hospedado) não funciona em um recurso do Foundry criado novamente com o nome de um recurso excluído. Veja [Limpeza e reimplantação do Microsoft Foundry](setup/solucao-de-problemas-foundry.md).
 
 ---
 

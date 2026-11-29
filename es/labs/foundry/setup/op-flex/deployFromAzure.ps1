@@ -8,19 +8,17 @@
 #        git clone https://github.com/<org>/taller-multi-agentic.git
 #   2. Ejecuta este script:
 #        cd taller-multi-agentic/labs/foundry/setup/op-flex
-#        pwsh ./deployFromAzure.ps1 -TenantName "mi-tenant"
+#        pwsh ./deployFromAzure.ps1
 #
 # Uso:
 #   ./deployFromAzure.ps1
 #   ./deployFromAzure.ps1 -FabricWarehouseSqlEndpoint "<endpoint>" -FabricWarehouseDatabase "<db>"
 #   ./deployFromAzure.ps1 -Location "eastus" -FabricWarehouseSqlEndpoint "<endpoint>" -FabricWarehouseDatabase "<db>"
-# TenantName es opcional: solo se muestra en pantalla, no afecta a los recursos creados.
+# El sufijo de 5 caracteres de los nombres de los recursos se genera al crear el resource group
+# y queda guardado en el tag 'suffix' del grupo (ver ../resource-suffix.ps1).
 # ============================================================================
 
 param(
-    [Parameter(Mandatory = $false, HelpMessage = "Etiqueta descriptiva opcional (ej: número de tenant del attendee). Solo se muestra en pantalla.")]
-    [string]$TenantName = "",
-
     [Parameter(Mandatory = $false, HelpMessage = "Región de Azure (default: eastus).")]
     [string]$Location = "eastus",
 
@@ -41,6 +39,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 . (Join-Path $PSScriptRoot "../dotnet-sdk.ps1")
+. (Join-Path $PSScriptRoot "../resource-suffix.ps1")
 Assert-FoundryDotNetSdk
 
 Write-Host "Presiona Enter para default." -ForegroundColor DarkGray
@@ -82,7 +81,6 @@ Write-Host " Plan: Flex Consumption (FC1 / Linux)" -ForegroundColor Cyan
 Write-Host " Modo: Azure Cloud Shell" -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host ""
-Write-Host "  Tenant:         $TenantName" -ForegroundColor Yellow
 Write-Host "  Location:       $Location" -ForegroundColor Yellow
 Write-Host "  Resource Group: $ResourceGroupName" -ForegroundColor Yellow
 Write-Host "  Fabric SQL:     $(if ([string]::IsNullOrWhiteSpace($FabricWarehouseSqlEndpoint)) { '<omitido>' } else { $FabricWarehouseSqlEndpoint })" -ForegroundColor Yellow
@@ -117,16 +115,13 @@ if (-not $account) {
 Write-Host "  Suscripción: $($account.name) ($($account.id))" -ForegroundColor Gray
 
 # --- 2. Crear Resource Group ---
-Write-Host "[2/5] Creando Resource Group '$ResourceGroupName'..." -ForegroundColor Green
-az group create --name $ResourceGroupName --location $Location --output none
-Write-Host "  Resource Group listo." -ForegroundColor Gray
+# Un grupo nuevo recibe un sufijo aleatorio nuevo (y, por tanto, nombres de recursos nuevos); uno existente conserva el suyo.
+Write-Host "[2/5] Preparando Resource Group '$ResourceGroupName'..." -ForegroundColor Green
+$suffix = Resolve-ResourceSuffix -ResourceGroupName $ResourceGroupName -Location $Location
+Write-Host "  Resource Group listo. Sufijo: $suffix" -ForegroundColor Gray
 
-# Sufijo para intentar localizar una Function App existente antes del deploy.
-# NOTA: Bicep deriva el sufijo real vía uniqueString(subscriptionId), que produce un valor diferente.
-$suffixForNames = $account.id.Replace('-', '').Substring(0, 5).ToLower()
-
-if (-not $hasCompleteFabricConfig -and -not [string]::IsNullOrWhiteSpace($suffixForNames)) {
-    $existingFunctionAppName = "func-contosoretail-$suffixForNames"
+if (-not $hasCompleteFabricConfig) {
+    $existingFunctionAppName = "func-contosoretail-$suffix"
     $existingConnection = az functionapp config appsettings list `
         --resource-group $ResourceGroupName `
         --name $existingFunctionAppName `
@@ -159,13 +154,13 @@ if (-not (Test-Path $templateFile)) {
 az deployment group create `
     --resource-group $ResourceGroupName `
     --template-file $templateFile `
-    --parameters location=$Location tenantName=$TenantName searchSku=$SearchSku fabricWarehouseSqlEndpoint=$FabricWarehouseSqlEndpoint fabricWarehouseDatabase=$FabricWarehouseDatabase fabricWarehouseConnectionString="$FabricWarehouseConnectionString" `
+    --parameters location=$Location suffix=$suffix searchSku=$SearchSku fabricWarehouseSqlEndpoint=$FabricWarehouseSqlEndpoint fabricWarehouseDatabase=$FabricWarehouseDatabase fabricWarehouseConnectionString="$FabricWarehouseConnectionString" `
     --name $deploymentName `
     --no-wait `
     --output none
 
 if ($LASTEXITCODE -ne 0) {
-    Write-Error "No se pudo iniciar el despliegue. Verifica que no haya recursos soft-deleted (az cognitiveservices account list-deleted)."
+    Write-Error "No se pudo iniciar el despliegue. Revisa el error mostrado arriba."
     exit 1
 }
 

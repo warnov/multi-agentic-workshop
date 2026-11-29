@@ -3,15 +3,14 @@
 # Taller Multi-Agéntico
 # ============================================================================
 # Uso:
-#   .\deploy.ps1 -TenantName "mi-tenant-temporal"
-#   .\deploy.ps1 -TenantName "mi-tenant-temporal" -FabricWarehouseSqlEndpoint "<endpoint-sql-fabric>" -FabricWarehouseDatabase "<database>"
-#   .\deploy.ps1 -TenantName "mi-tenant-temporal" -Location "eastus" -FabricWarehouseSqlEndpoint "<endpoint-sql-fabric>" -FabricWarehouseDatabase "<database>"
+#   .\deploy.ps1
+#   .\deploy.ps1 -FabricWarehouseSqlEndpoint "<endpoint-sql-fabric>" -FabricWarehouseDatabase "<database>"
+#   .\deploy.ps1 -Location "eastus" -FabricWarehouseSqlEndpoint "<endpoint-sql-fabric>" -FabricWarehouseDatabase "<database>"
+# El sufijo de 5 caracteres de los nombres de los recursos se genera al crear el resource group
+# y queda guardado en el tag 'suffix' del grupo (ver ../resource-suffix.ps1).
 # ============================================================================
 
 param(
-    [Parameter(Mandatory = $true, HelpMessage = "Nombre del tenant temporal asignado al attendee.")]
-    [string]$TenantName,
-
     [Parameter(Mandatory = $false, HelpMessage = "Región de Azure (default: eastus).")]
     [string]$Location = "eastus",
 
@@ -54,6 +53,7 @@ if ($PSVersionTable.PSVersion.Major -lt 7) {
 $OutputEncoding = [System.Text.Encoding]::UTF8
 
 . (Join-Path $PSScriptRoot "../dotnet-sdk.ps1")
+. (Join-Path $PSScriptRoot "../resource-suffix.ps1")
 Assert-FoundryDotNetSdk
 
 # --- Verificar ExecutionPolicy ---
@@ -111,7 +111,6 @@ Write-Host " Taller Multi-Agéntico - Despliegue" -ForegroundColor Cyan
 Write-Host " Plan: Consumption (Y1 / Windows)" -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host ""
-Write-Host "  Tenant:         $TenantName" -ForegroundColor Yellow
 Write-Host "  Location:       $Location" -ForegroundColor Yellow
 Write-Host "  Resource Group: $ResourceGroupName" -ForegroundColor Yellow
 Write-Host "  Fabric SQL:     $(if ([string]::IsNullOrWhiteSpace($FabricWarehouseSqlEndpoint)) { '<omitido>' } else { $FabricWarehouseSqlEndpoint })" -ForegroundColor Yellow
@@ -160,36 +159,14 @@ if (-not $account) {
 Write-Host "  Suscripción: $($account.name) ($($account.id))" -ForegroundColor Gray
 
 # --- 3. Crear Resource Group ---
-Write-Host "[3/5] Creando Resource Group '$ResourceGroupName'..." -ForegroundColor Green
-az group create --name $ResourceGroupName --location $Location --output none
+# Un grupo nuevo recibe un sufijo aleatorio nuevo (y, por tanto, nombres de recursos nuevos); uno existente conserva el suyo.
+Write-Host "[3/5] Preparando Resource Group '$ResourceGroupName'..." -ForegroundColor Green
+$suffix = Resolve-ResourceSuffix -ResourceGroupName $ResourceGroupName -Location $Location
 Write-Host "  Resource Group listo." -ForegroundColor Gray
 
-# Intentar preservar configuración existente (requiere que el RG ya exista)
-$suffixForNames = $null
-if (-not [string]::IsNullOrWhiteSpace($TenantName)) {
-    $suffixTemplateForPreserve = @'
-{
-  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
-  "contentVersion": "1.0.0.0",
-  "parameters": { "t": { "type": "string" } },
-  "resources": [],
-  "outputs": { "s": { "type": "string", "value": "[substring(uniqueString(parameters('t')),0,5)]" } }
-}
-'@
-    $suffixTempFileForPreserve = Join-Path ([System.IO.Path]::GetTempPath()) "suffix-calc-preserve.json"
-    [System.IO.File]::WriteAllText($suffixTempFileForPreserve, $suffixTemplateForPreserve, [System.Text.UTF8Encoding]::new($false))
-    $suffixForNames = az deployment group create `
-        --resource-group $ResourceGroupName `
-        --template-file $suffixTempFileForPreserve `
-        --parameters t=$TenantName `
-        --name "suffix-calc-preserve" `
-        --query 'properties.outputs.s.value' `
-        --output tsv 2>$null
-    Remove-Item $suffixTempFileForPreserve -Force -ErrorAction SilentlyContinue
-}
-
-if (-not $hasCompleteFabricConfig -and -not [string]::IsNullOrWhiteSpace($suffixForNames)) {
-    $existingFunctionAppName = "func-contosoretail-$suffixForNames"
+# Intentar preservar configuración existente
+if (-not $hasCompleteFabricConfig) {
+    $existingFunctionAppName = "func-contosoretail-$suffix"
     $existingConnection = az functionapp config appsettings list `
         --resource-group $ResourceGroupName `
         --name $existingFunctionAppName `
@@ -204,28 +181,7 @@ if (-not $hasCompleteFabricConfig -and -not [string]::IsNullOrWhiteSpace($suffix
 
 # --- 4. Desplegar Bicep ---
 Write-Host "[4/5] Desplegando infraestructura..." -ForegroundColor Green
-
-# Calcular y mostrar el sufijo antes de desplegar
-$suffixTemplate = @'
-{
-  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
-  "contentVersion": "1.0.0.0",
-  "parameters": { "t": { "type": "string" } },
-  "resources": [],
-  "outputs": { "s": { "type": "string", "value": "[substring(uniqueString(parameters('t')),0,5)]" } }
-}
-'@
-$suffixTempFile = Join-Path ([System.IO.Path]::GetTempPath()) "suffix-calc.json"
-[System.IO.File]::WriteAllText($suffixTempFile, $suffixTemplate, [System.Text.UTF8Encoding]::new($false))
-$suffixResult = az deployment group create `
-    --resource-group $ResourceGroupName `
-    --template-file $suffixTempFile `
-    --parameters t=$TenantName `
-    --name "suffix-calc" `
-    --query 'properties.outputs.s.value' `
-    --output tsv 2>$null
-Remove-Item $suffixTempFile -Force -ErrorAction SilentlyContinue
-Write-Host "  Sufijo:         $suffixResult" -ForegroundColor Yellow
+Write-Host "  Sufijo:         $suffix" -ForegroundColor Yellow
 
 Write-Host "" -ForegroundColor Gray
 Write-Host "  Esto puede tomar ~5 minutos." -ForegroundColor Yellow
@@ -238,13 +194,13 @@ $deploymentName = "main"
 az deployment group create `
     --resource-group $ResourceGroupName `
     --template-file $templateFile `
-    --parameters tenantName=$TenantName location=$Location searchSku=$SearchSku fabricWarehouseSqlEndpoint=$FabricWarehouseSqlEndpoint fabricWarehouseDatabase=$FabricWarehouseDatabase fabricWarehouseConnectionString="$FabricWarehouseConnectionString" `
+    --parameters suffix=$suffix location=$Location searchSku=$SearchSku fabricWarehouseSqlEndpoint=$FabricWarehouseSqlEndpoint fabricWarehouseDatabase=$FabricWarehouseDatabase fabricWarehouseConnectionString="$FabricWarehouseConnectionString" `
     --name $deploymentName `
     --no-wait `
     --output none
 
 if ($LASTEXITCODE -ne 0) {
-    Write-Error "No se pudo iniciar el despliegue. Verifica que no haya recursos soft-deleted (az cognitiveservices account list-deleted)."
+    Write-Error "No se pudo iniciar el despliegue. Revisa el error mostrado arriba."
     exit 1
 }
 

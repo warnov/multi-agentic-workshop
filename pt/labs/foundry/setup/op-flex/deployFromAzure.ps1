@@ -14,13 +14,11 @@
 #   ./deployFromAzure.ps1
 #   ./deployFromAzure.ps1 -FabricWarehouseSqlEndpoint "<endpoint>" -FabricWarehouseDatabase "<db>"
 #   ./deployFromAzure.ps1 -Location "eastus" -FabricWarehouseSqlEndpoint "<endpoint>" -FabricWarehouseDatabase "<db>"
-# TenantName é opcional: exibido apenas na tela, não afeta os recursos criados.
+# O sufixo de 5 caracteres dos nomes dos recursos é gerado quando o Resource Group é criado
+# e guardado na tag 'suffix' do grupo (veja ../resource-suffix.ps1).
 # ============================================================================
 
 param(
-    [Parameter(Mandatory = $false, HelpMessage = "Rótulo descritivo opcional (ex: número de tenant do participante). Exibido apenas na tela.")]
-    [string]$TenantName = "",
-
     [Parameter(Mandatory = $false, HelpMessage = "Região do Azure (padrão: eastus).")]
     [string]$Location = "eastus",
 
@@ -41,6 +39,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 . (Join-Path $PSScriptRoot "../dotnet-sdk.ps1")
+. (Join-Path $PSScriptRoot "../resource-suffix.ps1")
 Assert-FoundryDotNetSdk
 
 Write-Host "Pressione Enter para o padrão." -ForegroundColor DarkGray
@@ -82,7 +81,6 @@ Write-Host " Plano: Flex Consumption (FC1 / Linux)" -ForegroundColor Cyan
 Write-Host " Modo: Azure Cloud Shell" -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host ""
-Write-Host "  Tenant:         $TenantName" -ForegroundColor Yellow
 Write-Host "  Location:       $Location" -ForegroundColor Yellow
 Write-Host "  Resource Group: $ResourceGroupName" -ForegroundColor Yellow
 Write-Host "  Fabric SQL:     $(if ([string]::IsNullOrWhiteSpace($FabricWarehouseSqlEndpoint)) { '<omitido>' } else { $FabricWarehouseSqlEndpoint })" -ForegroundColor Yellow
@@ -117,16 +115,13 @@ if (-not $account) {
 Write-Host "  Assinatura: $($account.name) ($($account.id))" -ForegroundColor Gray
 
 # --- 2. Criar Resource Group ---
-Write-Host "[2/5] Criando Resource Group '$ResourceGroupName'..." -ForegroundColor Green
-az group create --name $ResourceGroupName --location $Location --output none
-Write-Host "  Resource Group pronto." -ForegroundColor Gray
+# Um grupo novo recebe um novo sufixo aleatório (e, portanto, novos nomes de recursos); um grupo existente mantém o seu.
+Write-Host "[2/5] Preparando Resource Group '$ResourceGroupName'..." -ForegroundColor Green
+$suffix = Resolve-ResourceSuffix -ResourceGroupName $ResourceGroupName -Location $Location
+Write-Host "  Resource Group pronto. Sufixo: $suffix" -ForegroundColor Gray
 
-# Sufixo para tentar localizar uma Function App já existente antes do deploy.
-# NOTA: Bicep deriva o sufixo real via uniqueString(subscriptionId), que produz um valor diferente.
-$suffixForNames = $account.id.Replace('-', '').Substring(0, 5).ToLower()
-
-if (-not $hasCompleteFabricConfig -and -not [string]::IsNullOrWhiteSpace($suffixForNames)) {
-    $existingFunctionAppName = "func-contosoretail-$suffixForNames"
+if (-not $hasCompleteFabricConfig) {
+    $existingFunctionAppName = "func-contosoretail-$suffix"
     $existingConnection = az functionapp config appsettings list `
         --resource-group $ResourceGroupName `
         --name $existingFunctionAppName `
@@ -159,13 +154,13 @@ if (-not (Test-Path $templateFile)) {
 az deployment group create `
     --resource-group $ResourceGroupName `
     --template-file $templateFile `
-    --parameters location=$Location tenantName=$TenantName searchSku=$SearchSku fabricWarehouseSqlEndpoint=$FabricWarehouseSqlEndpoint fabricWarehouseDatabase=$FabricWarehouseDatabase fabricWarehouseConnectionString="$FabricWarehouseConnectionString" `
+    --parameters location=$Location suffix=$suffix searchSku=$SearchSku fabricWarehouseSqlEndpoint=$FabricWarehouseSqlEndpoint fabricWarehouseDatabase=$FabricWarehouseDatabase fabricWarehouseConnectionString="$FabricWarehouseConnectionString" `
     --name $deploymentName `
     --no-wait `
     --output none
 
 if ($LASTEXITCODE -ne 0) {
-    Write-Error "Não foi possível iniciar a implantação. Verifique se não há recursos soft-deleted (az cognitiveservices account list-deleted)."
+    Write-Error "Não foi possível iniciar a implantação. Verifique o erro exibido acima."
     exit 1
 }
 

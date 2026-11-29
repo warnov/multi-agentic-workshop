@@ -218,7 +218,6 @@ Esto permite ejecutar scripts locales y scripts descargados que estén firmados.
 
 - Una **suscripción de Azure** activa en la que tengas **Owner**, o bien **Contributor** junto con **User Access Administrator**. El despliegue crea asignaciones de rol para la identidad administrada de la Function App, y Contributor por sí solo no puede crearlas.
 - Para el **Lab 4**, Julie se despliega como **agente hospedado** y se ejecuta con su propia identidad de Microsoft Entra. El deployer concede a esa identidad el rol **Foundry User** sobre el proyecto, así que también necesitas **Foundry Project Manager** en el ámbito del proyecto u **Owner** en el grupo de recursos.
-- El **nombre del tenant temporal** asignado para el workshop (se proporcionará el día del evento)
 
 ---
 

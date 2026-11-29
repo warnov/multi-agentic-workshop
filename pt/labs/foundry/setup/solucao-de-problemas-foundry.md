@@ -5,20 +5,23 @@ Use este guia quando precisar remover completamente os recursos do Azure criados
 > [!WARNING]
 > Estas operações excluem permanentemente os recursos e dados do Foundry usados no workshop. Verifique a assinatura ativa e os nomes dos recursos antes de continuar.
 
-## Por que excluir o Resource Group pode não ser suficiente
+## Exclua o Resource Group inteiro, não recursos individuais
 
 Por padrão, a implantação cria os recursos do Azure em `rg-contoso-retail`. A exclusão desse Resource Group remove a Function App, a Storage Account, o App Service Plan, o projeto do Foundry, a implantação do modelo, as conexões e as atribuições de função.
 
-O recurso do Foundry, chamado `ais-contosoretail-<suffix>`, é um recurso do Azure AI Services. O Azure o mantém em estado de exclusão temporária (soft-delete) por até 48 horas. Enquanto permanecer nesse estado, seu nome não poderá ser reutilizado e uma nova implantação com o mesmo sufixo poderá falhar.
+Os nomes desses recursos terminam com um sufixo de 5 caracteres (`ais-contosoretail-<suffix>`). O script de setup o gera de forma aleatória quando cria o Resource Group e o guarda na tag `suffix` do grupo. Executar o script novamente no mesmo grupo reutiliza o sufixo; excluir o grupo e executar o script de novo cria um novo grupo com um **novo sufixo**, de modo que todos os recursos recebem nomes novos.
 
-O sufixo é gerado de forma determinística a partir do `TenantName` enviado ao script de implantação. Reutilizar esse valor gera o mesmo sufixo e os mesmos nomes de recursos.
+É isso que faz a reimplantação funcionar:
+
+> [!IMPORTANT]
+> Um recurso do Foundry criado novamente com o nome de um recurso excluído não consegue hospedar agentes hospedados (hosted agents). A versão da Julie aparece como `active`, mas, ao chamá-la, a resposta é `404` (`Project not found` ou `Subdomain does not map to a resource`). Em nossos testes, eliminar permanentemente o recurso excluído e criá-lo de novo com o mesmo nome não resolveu o problema. Exclua sempre o **Resource Group inteiro** e deixe o script criá-lo novamente; não exclua somente o recurso do Foundry.
 
 ## Pré-requisitos
 
 - Azure CLI instalado e atualizado.
 - Uma sessão ativa na assinatura correta do Azure.
 - Permissão para excluir o Resource Group.
-- Permissão para eliminar permanentemente recursos do Cognitive Services. Pode ser necessário ter a função `Contributor` no escopo da assinatura; apenas o escopo do Resource Group não é suficiente para a operação de purge.
+- Somente para o purge opcional: permissão para eliminar permanentemente recursos do Cognitive Services. Pode ser necessário ter a função `Contributor` no escopo da assinatura; apenas o escopo do Resource Group não é suficiente para a operação de purge.
 
 Confirme a assinatura ativa:
 
@@ -32,24 +35,7 @@ Se necessário, selecione a assinatura correta:
 az account set --subscription "<nome-ou-id-da-assinatura>"
 ```
 
-## Passo 1 - Registre os dados do recurso do Foundry
-
-Antes de excluir o Resource Group, registre o nome, a localização e o Resource Group do recurso do Foundry:
-
-```bash
-az cognitiveservices account list \
-  --resource-group rg-contoso-retail \
-  --query "[].{Name:name, Location:location, ResourceGroup:resourceGroup}" \
-  --output table
-```
-
-Por padrão, os valores esperados são:
-
-- Resource Group: `rg-contoso-retail`
-- Recurso do Foundry: `ais-contosoretail-<suffix>`
-- Localização: `eastus`, a menos que outra localização tenha sido escolhida durante a implantação
-
-## Passo 2 - Exclua o Resource Group
+## Passo 1 - Exclua o Resource Group
 
 ```bash
 az group delete \
@@ -57,9 +43,21 @@ az group delete \
   --yes
 ```
 
-Aguarde a conclusão da exclusão antes de procurar o recurso excluído temporariamente.
+Aguarde a conclusão da exclusão.
 
-## Passo 3 - Localize o recurso do Foundry excluído temporariamente
+## Passo 2 - Implante novamente
+
+A partir da pasta `op-flex`, execute o script de implantação como no guia de setup (`pwsh ./deployFromAzure.ps1` no Codespaces ou no Cloud Shell, `pwsh ./deploy.ps1` na sua máquina). Ele cria o Resource Group novamente com um novo sufixo.
+
+## Passo 3 - Use os novos nomes
+
+Ao terminar, o script exibe os novos valores (sufixo, URL da Function App, endpoint do projeto do Foundry, endpoint de busca, Storage Account). Copie-os para o `appsettings.json` do `AndersDeployer` e do `JulieDeployer`, porque os antigos apontam para recursos que não existem mais.
+
+## Opcional - Elimine permanentemente o recurso do Foundry excluído temporariamente
+
+O Azure mantém o recurso do Foundry excluído em estado de exclusão temporária (soft-delete) por até 48 horas. Isso não bloqueia a nova implantação, porque os novos recursos têm nomes diferentes. O purge apenas o remove de forma permanente.
+
+Liste os recursos excluídos temporariamente (o recurso pode levar alguns minutos para aparecer):
 
 ```bash
 az cognitiveservices account list-deleted \
@@ -67,11 +65,7 @@ az cognitiveservices account list-deleted \
   --output table
 ```
 
-O recurso pode levar alguns minutos para aparecer. Se ele não for listado imediatamente, aguarde um pouco e execute o comando novamente.
-
-## Passo 4 - Elimine permanentemente o recurso do Foundry
-
-Substitua `<suffix>` e a localização quando necessário:
+Elimine-o permanentemente usando exatamente o nome, o Resource Group original e a localização exibidos nesse resultado:
 
 ```bash
 az cognitiveservices account purge \
@@ -85,7 +79,7 @@ O valor de `--resource-group` deve ser o nome do Resource Group original, mesmo 
 > [!CAUTION]
 > A operação de purge é permanente. Depois de executá-la, o recurso, seus dados e suas chaves não poderão ser recuperados.
 
-## Passo 5 - Verifique a operação de purge
+Verifique a operação de purge:
 
 ```bash
 az cognitiveservices account list-deleted \
@@ -93,9 +87,7 @@ az cognitiveservices account list-deleted \
   --output table
 ```
 
-Se nenhum resultado for exibido, o recurso excluído não está mais na lista. O Azure ainda pode levar alguns minutos para liberar o nome antes de permitir uma nova implantação.
-
-Agora você pode executar novamente o script de implantação do Foundry usando o mesmo `TenantName` e nome de Resource Group.
+Se nenhum resultado for exibido, o recurso excluído não está mais na lista.
 
 ## Erros comuns
 
@@ -107,6 +99,6 @@ A exclusão ainda pode estar sendo propagada. Aguarde alguns minutos, execute `a
 
 Verifique se sua conta tem a permissão de purge necessária no escopo da assinatura. A função `Contributor` atribuída somente ao Resource Group excluído não é suficiente.
 
-### A nova implantação informa que o nome já existe
+### A implantação informa que um nome já existe
 
-Confirme que o recurso do Foundry não aparece mais em `list-deleted`. Se a operação de purge acabou de ser concluída, aguarde alguns minutos antes de tentar a implantação novamente.
+Alguns desses nomes (Storage Account, Function App) são únicos em todo o Azure, portanto um nome pode já estar em uso por outra pessoa. Exclua o Resource Group e execute o script novamente para obter um sufixo diferente.

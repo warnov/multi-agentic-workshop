@@ -218,7 +218,6 @@ Isso permite executar scripts locais e scripts baixados que estejam assinados. A
 
 - Uma **assinatura do Azure** ativa na qual você tenha **Owner**, ou então **Contributor** junto com **User Access Administrator**. A implantação cria atribuições de função para a identidade gerenciada da Function App, e Contributor sozinho não consegue criá-las.
 - Para o **Lab 4**, a Julie é implantada como **agente hospedado** e executa com a sua própria identidade do Microsoft Entra. O deployer concede a essa identidade a função **Foundry User** no projeto, então você também precisa de **Foundry Project Manager** no escopo do projeto ou **Owner** no grupo de recursos.
-- O **nome do tenant temporário** atribuído para o workshop (fornecido no dia do evento)
 
 ---
 

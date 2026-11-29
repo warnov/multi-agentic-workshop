@@ -3,7 +3,8 @@
 // Taller Multi-Agéntico
 // ============================================================================
 // Cada attendee despliega en su propia suscripción.
-// El sufijo único (5 chars) se genera a partir del nombre del tenant temporal.
+// El sufijo único (5 chars) lo generan los scripts de despliegue al crear el resource group
+// y queda guardado en su tag 'suffix', así que borrar y volver a crear el grupo da nombres nuevos.
 //
 // Plan: Flex Consumption (FC1 / Linux)
 // - Identity-based storage completo (sin connection strings para runtime)
@@ -18,8 +19,10 @@ targetScope = 'resourceGroup'
 // Parámetros
 // ============================================================================
 
-@description('Nombre del tenant temporal asignado al attendee (ej: "contoso-abc123tenant"). Opcional: usa el ID de la suscripción cuando no se proporciona.')
-param tenantName string = ''
+@description('Sufijo único de 5 caracteres de los nombres de los recursos (letras minúsculas y dígitos). Los scripts de despliegue lo generan una sola vez por resource group.')
+@minLength(5)
+@maxLength(5)
+param suffix string
 
 @description('Ubicación de los recursos. Por defecto: eastus.')
 param location string = 'eastus'
@@ -66,10 +69,8 @@ param fabricWarehouseDatabase string = ''
 param fabricWarehouseConnectionString string = ''
 
 // ============================================================================
-// Variables - Sufijo y nombres
+// Variables - Nombres
 // ============================================================================
-
-var suffix = substring(uniqueString(empty(tenantName) ? subscription().subscriptionId : tenantName), 0, 5)
 
 var storageAccountName = 'stcontosoretail${suffix}'
 var appServicePlanName = 'asp-contosoretail-${suffix}'

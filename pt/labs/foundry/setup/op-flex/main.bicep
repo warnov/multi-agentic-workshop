@@ -3,7 +3,8 @@
 // Workshop Multi-Agêntico
 // ============================================================================
 // Cada participante implanta em sua própria assinatura.
-// O sufixo único (5 chars) é gerado a partir do nome do tenant temporário.
+// O sufixo único (5 chars) é gerado pelos scripts de implantação quando o Resource Group é criado
+// e fica guardado na tag 'suffix' dele; assim, excluir e recriar o grupo gera nomes novos.
 //
 // Plan: Flex Consumption (FC1 / Linux)
 // - Identity-based storage completo (sin connection strings para runtime)
@@ -18,8 +19,10 @@ targetScope = 'resourceGroup'
 // Parâmetros
 // ============================================================================
 
-@description('Nome do tenant temporário atribuído ao participante (ex: "contoso-abc123tenant"). Opcional: usa o ID da assinatura quando não fornecido.')
-param tenantName string = ''
+@description('Sufixo único de 5 caracteres dos nomes dos recursos (letras minúsculas e dígitos). Os scripts de implantação o geram uma vez por Resource Group.')
+@minLength(5)
+@maxLength(5)
+param suffix string
 
 @description('Localização dos recursos. Padrão: eastus.')
 param location string = 'eastus'
@@ -66,10 +69,8 @@ param fabricWarehouseDatabase string = ''
 param fabricWarehouseConnectionString string = ''
 
 // ============================================================================
-// Variáveis - Sufixo e nomes
+// Variáveis - Nomes
 // ============================================================================
-
-var suffix = substring(uniqueString(empty(tenantName) ? subscription().subscriptionId : tenantName), 0, 5)
 
 var storageAccountName = 'stcontosoretail${suffix}'
 var appServicePlanName = 'asp-contosoretail-${suffix}'

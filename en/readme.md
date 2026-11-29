@@ -229,7 +229,6 @@ This allows running local scripts and downloaded scripts that are signed. It onl
 
 - An active **Azure subscription** where you hold **Owner**, or **Contributor** together with **User Access Administrator**. The deployment creates role assignments for the Function App managed identity, and Contributor on its own cannot create them.
 - For **Lab 4**, Julie is deployed as a **hosted agent** running under its own Microsoft Entra identity. The deployer grants that identity the **Foundry User** role on the project, so you also need **Foundry Project Manager** at the project scope or **Owner** on the resource group.
-- The **temporary tenant name** assigned for the workshop (provided on the day of the event)
 
 ---
 

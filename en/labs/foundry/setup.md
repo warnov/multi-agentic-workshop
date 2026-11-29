@@ -55,8 +55,6 @@ Before starting the labs, each participant must deploy the Azure infrastructure 
   
 - An active **Azure subscription** where you hold **Owner**, or **Contributor** together with **User Access Administrator**. The deployment creates role assignments for the Function App managed identity, and Contributor on its own cannot create them.
 
-   - Once your tenant is ready, note down the **temporary tenant number** assigned to you: if the user you were assigned is usuario@azurehol3387.com, then your tenant number is 3387.
-
 - The connection and database values from Microsoft Fabric. To obtain them, follow [this](./setup/sql-parameters.md) guide.
 
 
@@ -95,12 +93,11 @@ cd en/labs/foundry/setup/op-flex
 pwsh ./deploy.ps1
 ```
 
-> **Updating an existing workshop deployment?** Run the same setup script again with the original tenant name, resource group and deployment options. It updates the Function App stack and publishes the .NET 10 ZIP in one run. Publishing only the ZIP to an app still configured for .NET 8 is not enough.
+> **Updating an existing workshop deployment?** Run the same setup script again with the same resource group and deployment options. The resource group keeps its suffix, so the script updates the same resources. It updates the Function App stack and publishes the .NET 10 ZIP in one run. Publishing only the ZIP to an app still configured for .NET 8 is not enough.
 
 After this, the script will interactively prompt you for your deployment parameters. Press **Enter** to accept the default value for location and resource group. Here is an example of a full run:
 
 ```text
-TenantName: 3345
 Press Enter for default.
 Location [eastus]: 
 ResourceGroupName [rg-contoso-retail]: 
@@ -117,7 +114,6 @@ The following confirmation will be shown:
  Plan: Flex Consumption (FC1 / Linux)
 ========================================
 
-  Tenant:         3345
   Location:       eastus
   Resource Group: rg-contoso-retail
   Fabric SQL:     kqbvkknqlijebcyrtw2rgtsx2e-dvthxhg2tsuurev2kck26gww4q.database.fabric.microsoft.com
@@ -157,7 +153,9 @@ The output should contain the following resources (names may vary):
 
 > 💰 **Foundry IQ adds one billable resource.** With the default `basic` tier it costs about US$2.5 per day while it exists. To avoid the cost you can deploy with `-SearchSku free`, but a subscription allows only **one** free search service: if you already have one, the deployment fails with `ServiceQuotaExceeded`, so use the default. Delete the resource group when you finish the workshop.
 
-> **Note:** The `{suffix}` is a unique 5-character identifier automatically generated from the tenant number you provided. This ensures resource names do not collide between participants.
+> **Note:** The `{suffix}` is a unique 5-character identifier. The setup script generates it at random when it creates the resource group and keeps it in the group's `suffix` tag, so running the script again on the same group updates the same resources. This ensures resource names do not collide between participants.
+
+> **Starting over?** Delete the **whole** resource group and run the script again: it creates the group with a new suffix, so every resource gets a new name. Do not delete only the Foundry resource and recreate it with the same name: Julie (a hosted agent) does not work on a Foundry resource created again with the name of a deleted one. See [Microsoft Foundry cleanup and redeployment](setup/foundry-troubleshooting.md).
 
 > **Note:** The Web Search Toolbox and the Foundry IQ knowledge base used by `MarketingAgent` do not appear here: they are not ARM resources, they are created automatically when `JulieDeployer` runs (a data-plane call, same as agent creation).
 

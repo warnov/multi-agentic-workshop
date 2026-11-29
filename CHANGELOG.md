@@ -9,17 +9,40 @@ This file is intentionally **English-only and not duplicated** under `en/`, `es/
 `pt/`: unlike the lab documents, it targets maintainers/architects rather than
 workshop attendees.
 
-## [Fix] — 2026-11-29: `JulieDeployer` and the 409 "project workspace identity changed"
+## [Fix] — 2026-11-29: random suffix per resource group (hosted agents on re-created Foundry names)
 
-Uploading Julie can fail with `HTTP 409 conflict: The project workspace identity changed
-during version creation. Read the current agent and retry.` A first attempt to wait and retry
-(five retries, 20 seconds apart) did not help: the conflict persisted for more than 100
-seconds, so it is not a timing issue and the root cause is still unknown. The retry was
-replaced by a diagnosis: on that specific 409 the deployer prints the request ID and, if
-`Julie` already exists, her current record, and offers to delete her (`force: true`) and
-create her from scratch; if she does not exist it points at the project's system-assigned
-identity. Applied identically across `en/`, `es/`, `pt/`, with a row in the Lab 4
-troubleshooting table.
+**Symptom.** After deleting the resource group, purging the Foundry resource and deploying
+again, Julie (the hosted agent) failed even though her version was `active`: uploading her
+answered `HTTP 409 conflict: The project workspace identity changed during version
+creation`, and calling her answered `HTTP 404` with `Project not found` or `Subdomain does
+not map to a resource`. The agent record read fine, `SqlAgent` answered through the general
+Responses route and the Foundry portal playground failed the same way, so it was not the
+client. Retrying five times over 100 seconds, and waiting more than 15 minutes, did not help.
+
+**What was tested** (temporary accounts in one subscription, East US, SDK `3.0.0-beta.2`, one
+run per case). A Foundry account and project with a new name hosted Julie and answered at the
+first call. Deleting the resource group, purging the account and creating it again with the
+same name failed with `404 Project not found`, also when the hosted agent was force-deleted
+before the group, and also with a new project name inside the re-created account. The root
+cause was not identified (the working hypothesis is a per-account record of the hosted-agent
+layer that deleting and purging do not clear) and how long it lasts is unknown: the affected
+name was still broken after about 24 hours between the purge and the re-creation.
+
+**Change.** The names no longer repeat when the group is deleted and created again.
+`setup/resource-suffix.ps1` (new, called by `deploy.ps1` and `deployFromAzure.ps1`) generates a
+random 5-character suffix when it creates the resource group and keeps it in the group's
+`suffix` tag; running the script again on the same group reuses it. A group without the tag
+that already holds `ais-contosoretail-*` keeps that account's suffix instead of creating a
+second set of resources. `main.bicep` takes `suffix` as a required parameter and the
+`-TenantName` parameter and the `uniqueString` derivation are gone (it also fixes the probe
+that looked for an existing Function App connection string with a suffix that never matched
+the one Bicep computed). Applied to `op-flex` in `en/`, `es/`, `pt/` and to `op-consumption`
+(`es/` only); `main.json` regenerated.
+
+`JulieDeployer` no longer offers to delete and recreate Julie on that 409 (it did not fix the
+404 that followed). It recognizes the 409/404 symptoms, both when uploading and in the chat,
+and prints what to do. The foundry cleanup guide now says to delete the whole resource group
+and deploy again (purging became optional), and the Lab 4 troubleshooting table has the row.
 
 ## [Docs] — 2026-11-29: the guides describe only the current design
 

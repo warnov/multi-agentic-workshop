@@ -463,52 +463,34 @@ julieDefinition.EnvironmentVariables.Add("AZURE_AI_MODEL_DEPLOYMENT_NAME", model
 // auto lets Julie fall back to clearly marked demo customers when Fabric SQL is missing.
 julieDefinition.EnvironmentVariables.Add("JULIE_DATA_MODE", config["JulieDataMode"] ?? "auto");
 
-async Task<ProjectsAgentVersion> CreateJulieVersionAsync() =>
-    await agentsClient.CreateAgentVersionFromCodeAsync(
-        agentName: julieAgentName,
-        filePath: hostedSourcePath,
-        metadata: new AgentVersionFromCodeMetadata(julieDefinition));
+// A Foundry resource created again with the name of a deleted one cannot host hosted agents:
+// uploading Julie answers 409 "project workspace identity changed" or 404, and calling her
+// answers 404 "Project not found" or "Subdomain does not map to a resource".
+bool IsRecreatedFoundryResourceError(ClientResultException ex) =>
+    (ex.Status == 409 && ex.Message.Contains("identity changed", StringComparison.OrdinalIgnoreCase))
+    || (ex.Status == 404 && (ex.Message.Contains("Project not found", StringComparison.OrdinalIgnoreCase)
+                          || ex.Message.Contains("Subdomain does not map", StringComparison.OrdinalIgnoreCase)));
 
-// Offers to delete Julie so that she is created again from scratch.
-bool JulieDeletedToRetry()
+void PrintRecreatedFoundryResourceHint()
 {
-    string currentJson;
-    try { currentJson = agentsClient.GetAgent(julieAgentName).GetRawResponse().Content.ToString(); }
-    catch (ClientResultException ex) when (ex.Status == 404)
-    {
-        Console.WriteLine("[Foundry] 'Julie' does not exist yet, so the conflict is on the project side, not in her agent record.");
-        Console.WriteLine("[Foundry] Check in the Azure portal that the project has a System assigned identity (Identity), wait a few minutes and run the deployer again.");
-        Console.WriteLine("[Foundry] If it keeps failing, contact support and include the request ID above.");
-        return false;
-    }
-
-    Console.WriteLine("[Foundry] Current 'Julie' agent:");
-    Console.WriteLine(currentJson.Length > 1500 ? currentJson[..1500] + "..." : currentJson);
-    Console.Write($"[Foundry] Delete '{julieAgentName}' and create her again from scratch? (y/N): ");
-    var answer = Console.ReadLine()?.Trim();
-    if (!string.Equals(answer, "y", StringComparison.OrdinalIgnoreCase)
-        && !string.Equals(answer, "yes", StringComparison.OrdinalIgnoreCase))
-        return false;
-
-    agentsClient.DeleteAgent(julieAgentName, force: true);
-    Console.WriteLine($"[Foundry] Agent '{julieAgentName}' deleted.");
-    return true;
+    Console.WriteLine("[Foundry] This usually means that the Foundry resource was created again with the name of a deleted one (hosted agents such as Julie do not work on it), or that FoundryProjectEndpoint points to a project that does not exist.");
+    Console.WriteLine("[Foundry] If it was created again: delete the whole resource group, run the setup script again (it creates new names) and copy the new values into appsettings.json.");
+    Console.WriteLine("[Foundry] Details: setup/foundry-troubleshooting.md");
 }
 
 ProjectsAgentVersion julieVersion;
 try
 {
-    julieVersion = await CreateJulieVersionAsync();
+    julieVersion = await agentsClient.CreateAgentVersionFromCodeAsync(
+        agentName: julieAgentName,
+        filePath: hostedSourcePath,
+        metadata: new AgentVersionFromCodeMetadata(julieDefinition));
 }
-catch (ClientResultException ex) when (ex.Status == 409
-    && ex.Message.Contains("identity changed", StringComparison.OrdinalIgnoreCase))
+catch (ClientResultException ex) when (IsRecreatedFoundryResourceError(ex))
 {
-    // The service rejects the version with "The project workspace identity changed during
-    // version creation" and waiting does not clear it, so recreating Julie is offered instead.
-    var requestId = System.Text.RegularExpressions.Regex.Match(ex.Message, "Request ID: ([0-9a-f]+)").Groups[1].Value;
-    Console.WriteLine($"[Foundry] The service rejected the new version (409, request {requestId}): the project workspace identity changed during version creation.");
-    if (!JulieDeletedToRetry()) throw;
-    julieVersion = await CreateJulieVersionAsync();
+    Console.WriteLine($"[Foundry] The service rejected the upload of Julie (HTTP {ex.Status}).");
+    PrintRecreatedFoundryResourceHint();
+    throw;
 }
 
 Console.WriteLine($"[Foundry] Julie version {julieVersion.Version} created. Waiting for provisioning...");
@@ -682,6 +664,11 @@ while (true)
             Console.WriteLine();
             Console.WriteLine("[No output text returned by the agent]");
         }
+    }
+    catch (ClientResultException ex) when (IsRecreatedFoundryResourceError(ex))
+    {
+        Console.WriteLine($"\n[Error] {ex.Message}");
+        PrintRecreatedFoundryResourceHint();
     }
     catch (Exception ex)
     {

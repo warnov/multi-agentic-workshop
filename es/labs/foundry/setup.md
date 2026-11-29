@@ -57,8 +57,6 @@ Antes de iniciar los laboratorios, cada participante debe desplegar la infraestr
   
 - Una **suscripción de Azure** activa en la que tengas **Owner**, o bien **Contributor** junto con **User Access Administrator**. El despliegue crea asignaciones de rol para la identidad administrada de la Function App, y Contributor por sí solo no puede crearlas.
 
-   - Cuando tengas tu tenant listo para trabajar, anota el **número del tenant temporal** asignado: Si el usuario que te asignaron es usuario@azurehol3387.com, entonces tu número de tenant es 3387.
-
 - Los valores de conexión y base de datos en Microsoft Fabric. Para obtenerlos, sigue [esta](./setup/sql-parameters.md) guía.
 
 
@@ -98,12 +96,11 @@ cd es/labs/foundry/setup/op-flex
 pwsh ./deploy.ps1
 ```
 
-> **¿Actualizas un despliegue existente del taller?** Vuelve a ejecutar el mismo script con el nombre de tenant, el grupo de recursos y las opciones de despliegue originales. El script actualiza el runtime de la Function App y publica el ZIP de .NET 10 en la misma ejecución. No basta con publicar el ZIP si la aplicación sigue configurada para .NET 8.
+> **¿Actualizas un despliegue existente del taller?** Vuelve a ejecutar el mismo script con el mismo grupo de recursos y las mismas opciones de despliegue. El grupo de recursos conserva su sufijo, así que el script actualiza los mismos recursos. El script actualiza el runtime de la Function App y publica el ZIP de .NET 10 en la misma ejecución. No basta con publicar el ZIP si la aplicación sigue configurada para .NET 8.
 
 Después de esto, el script te preguntará interactivamente por los parámetros de tu despliegue. Presiona **Enter** para aceptar el valor por defecto en el caso de la zona y grupo de recursos. Aquí puedes ver un ejemplo de una ejecución:
 
 ```text
-TenantName: 3345
 Presiona Enter para default.
 Location [eastus]: 
 ResourceGroupName [rg-contoso-retail]: 
@@ -120,7 +117,6 @@ La siguiente confirmación se te presentará:
  Plan: Flex Consumption (FC1 / Linux)
 ========================================
 
-  Tenant:         3345
   Location:       eastus
   Resource Group: rg-contoso-retail
   Fabric SQL:     kqbvkknqlijebcyrtw2rgtsx2e-dvthxhg2tsuurev2kck26gww4q.database.fabric.microsoft.com
@@ -160,7 +156,9 @@ El resultado debería contener estos mismos elementos (los nombres pueden variar
 
 > 💰 **Foundry IQ añade un recurso facturable.** Con el nivel `basic` por defecto cuesta unos US$2.5 por día mientras exista. Para evitar el costo puedes desplegar con `-SearchSku free`, pero una suscripción permite solo **un** servicio de búsqueda gratuito: si ya tienes uno, el despliegue falla con `ServiceQuotaExceeded`, así que usa el valor por defecto. Elimina el grupo de recursos al terminar el taller.
 
-> **Nota:** El `{suffix}` es un identificador único de 5 caracteres generado automáticamente a partir del número de tenant que suministraste. Esto garantiza que los nombres de los recursos no colisionen entre participantes.
+> **Nota:** El `{suffix}` es un identificador único de 5 caracteres. El script de setup lo genera al azar cuando crea el grupo de recursos y lo guarda en el tag `suffix` del grupo, así que si ejecutas el script de nuevo sobre el mismo grupo, actualiza los mismos recursos. Esto garantiza que los nombres de los recursos no colisionen entre participantes.
+
+> **¿Quieres empezar de cero?** Elimina el grupo de recursos **completo** y vuelve a ejecutar el script: crea el grupo con un sufijo nuevo, así que todos los recursos reciben nombres nuevos. No elimines solo el recurso de Foundry para volver a crearlo con el mismo nombre: Julie (un agente hospedado) no funciona en un recurso de Foundry creado de nuevo con el nombre de uno eliminado. Consulta [Limpieza y redespliegue de Microsoft Foundry](setup/solucion-problemas-foundry.md).
 
 > **Nota:** El Toolbox de Web Search y la base de conocimiento de Foundry IQ que usa `MarketingAgent` no aparecen aquí: no son recursos ARM, se crean automáticamente al ejecutar `JulieDeployer` (una llamada de data-plane, igual que crear un agente).
 

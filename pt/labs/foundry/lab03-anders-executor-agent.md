@@ -226,7 +226,6 @@ Se quiser redeploy completo (infra + publish) usando o setup:
 # Flex Consumption
 cd /workspaces/multi-agentic-workshop/pt/labs/foundry/setup/op-flex
 pwsh ./deploy.ps1 \
-    -TenantName "<seu-tenant>" \
     -ResourceGroupName "rg-contoso-retail" \
     -Location "eastus" \
     -FabricWarehouseSqlEndpoint "<endpoint-sql-fabric>" \
@@ -237,7 +236,6 @@ pwsh ./deploy.ps1 \
 # Consumption clássico (Windows Y1; apenas na pasta em espanhol)
 cd /workspaces/multi-agentic-workshop/es/labs/foundry/setup/op-consumption
 pwsh ./deploy.ps1 \
-    -TenantName "<seu-tenant>" \
     -ResourceGroupName "rg-contoso-retail" \
     -Location "eastus" \
     -FabricWarehouseSqlEndpoint "<endpoint-sql-fabric>" \
