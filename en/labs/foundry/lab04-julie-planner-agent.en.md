@@ -49,9 +49,9 @@
 		- [Step 2: Ensure Fabric permissions are configured](#step-2-ensure-fabric-permissions-are-configured)
 		- [Step 3: Give your user the Foundry IQ roles](#step-3-give-your-user-the-foundry-iq-roles)
 		- [Step 4: Deploy and run Julie](#step-4-deploy-and-run-julie)
-		- [Step 5: Verify the role assignment](#step-5-verify-the-role-assignment)
-		- [Step 6: Explore the knowledge base](#step-6-explore-the-knowledge-base)
-		- [Step 7: Test the end-to-end flow](#step-7-test-the-end-to-end-flow)
+		- [Step 5: Test the end-to-end flow](#step-5-test-the-end-to-end-flow)
+		- [Step 6: Verify the role assignment](#step-6-verify-the-role-assignment)
+		- [Step 7: Explore the knowledge base](#step-7-explore-the-knowledge-base)
 		- [Lab validation](#lab-validation)
 	- [Troubleshooting](#troubleshooting)
 	- [Challenges](#challenges)
@@ -804,8 +804,8 @@ The tool that the agent sees is called `knowledge_base_retrieve`, the one Foundr
 Foundry IQ comes with one billable resource, the search service, and you choose its tier when you deploy:
 
 ```bash
-pwsh ./deploy.ps1 -TenantName "<your-temporary-tenant>"                      # basic (default)
-pwsh ./deploy.ps1 -TenantName "<your-temporary-tenant>" -SearchSku free      # no cost, with a catch
+pwsh ./deploy.ps1                      # basic (default)
+pwsh ./deploy.ps1 -SearchSku free      # no cost, with a catch
 ```
 
 | `searchSku` | Cost | Notes |
@@ -1017,48 +1017,11 @@ Expected output:
 
 > 💡 The Foundry IQ lines are repeated on every run, and that is intentional: if you edit `product-catalog.md`, the next run uploads it and re-indexes it, so the agent sees the change without any other step. The file size and the number of chunks can differ slightly depending on the file's line endings (a Windows checkout uses CRLF).
 
-### Step 5: Verify the role assignment
+When you see `=== Chat with Julie (type 'exit' to quit) ===`, the deployment is complete and Julie is waiting for her first message. **Leave the chat open**: the next step tests it.
 
-```bash
-az role assignment list \
-  --scope "/subscriptions/<sub>/resourceGroups/rg-contoso-retail/providers/Microsoft.CognitiveServices/accounts/ais-contosoretail-<suffix>/projects/aip-contosoretail-<suffix>" \
-  --query "[?roleDefinitionName=='Foundry User'].{principal:principalId, role:roleDefinitionName}" -o table
-```
+### Step 5: Test the end-to-end flow
 
-Julie's `principal_id` must appear in the list. If it does not, run the `az role assignment create` command from the previous section.
-
-### Step 6: Explore the knowledge base
-
-Before testing the whole flow, look at what Foundry IQ built from the catalog. This is the best moment to understand what the agent will "see".
-
-**1. See it in the Azure portal.** Open the resource group → the search service `srch-contosoretail-<suffix>` (type *Foundry IQ (Azure AI Search)*) and check:
-
-| Where in the portal | What you should see |
-|---|---|
-| **Agentic retrieval** → **Knowledge sources** | `contoso-catalog-ks`, of kind *Azure Blob* |
-| **Agentic retrieval** → **Knowledge bases** | `contoso-catalog-kb`, with the source above and *minimal* retrieval reasoning effort |
-| **Search management** → **Indexers** | `contoso-catalog-ks-indexer`, last run *Success* |
-| **Search management** → **Indexes** | `contoso-catalog-ks-index`, with the catalog split into about **10 chunks** |
-
-Notice that you did not create the index, the indexer or the skillset: the knowledge source generated all of them (open **Data sources** and **Skillsets** too). That is the value of the higher-level API.
-
-**2. Query the generated index yourself.** Open **Search management** → **Indexes** → `contoso-catalog-ks-index` → **Search explorer** and search for `Road Bikes`, then `Camping Stoves`, then `Garden Tools`. For the first two the passages of the catalog come back; for the last one nothing relevant does, because the catalog has no such category. That is the raw material `MarketingAgent` gets, and the reason why it does not invent a product.
-
-> ℹ️ The knowledge base is configured with `minimal` retrieval reasoning effort, which accepts search *intents* instead of chat messages. That is why this step queries the index with Search explorer and the next one tests the knowledge base through the agent, which is how it is meant to be consumed.
-
-**3. Look at the agent's tools.** In the Foundry portal → your project → **Agents** → `MarketingAgent`, open its definition. It lists two MCP tools: `marketing-websearch` (the Toolbox) and `contoso-catalog` (the knowledge base, with the `knowledge_base_retrieve` tool). In the playground, ask:
-
-```text
-Customer: Laura Mendez. Favorite category: Camping Stoves.
-```
-
-The agent calls both tools and answers with an event and the stoves of the catalog with their prices. Then ask for `Garden Tools` and notice that it writes the message without recommending any product.
-
-> ⏱️ In the playground, a message takes 15–25 seconds: the agent makes two tool calls (web and catalog) before writing. In the playground you will also see the citation markers (`【8:0†source】`) that Julie removes from the final e-mail.
-
-### Step 7: Test the end-to-end flow
-
-Type a prompt describing the customer segment for the campaign. For example:
+With the chat open, type a prompt describing the customer segment for the campaign. For example:
 
 ```text
 Create a campaign for customers who have purchased bicycles
@@ -1129,6 +1092,47 @@ With `JULIE_DATA_MODE=real` the same situation fails instead, with status `Faile
 
 > ⏱️ Each customer takes about 15–25 seconds, because `MarketingAgent` calls Web Search and the catalog before writing. A segment with many customers takes proportionally longer: the loop is sequential.
 
+### Step 6: Verify the role assignment
+
+Type `exit` to close the chat. The campaign you just obtained already proves that the role works (without it, Julie gets `403` on `agents/read`); this step lets you see the assignment itself.
+
+```bash
+az role assignment list \
+  --scope "/subscriptions/<sub>/resourceGroups/rg-contoso-retail/providers/Microsoft.CognitiveServices/accounts/ais-contosoretail-<suffix>/projects/aip-contosoretail-<suffix>" \
+  --query "[?roleDefinitionName=='Foundry User'].{principal:principalId, role:roleDefinitionName}" -o table
+```
+
+Julie's `principal_id` must appear in the list. If it does not, run the `az role assignment create` command from [Identity and permissions of the hosted agent](#identity-and-permissions-of-the-hosted-agent).
+
+### Step 7: Explore the knowledge base
+
+Now that the flow works, look at what Foundry IQ built from the catalog. This is what the agent "sees" when it writes each message.
+
+**1. See it in the Azure portal.** Open the resource group → the search service `srch-contosoretail-<suffix>` (type *Foundry IQ (Azure AI Search)*) and check:
+
+| Where in the portal | What you should see |
+|---|---|
+| **Agentic retrieval** → **Knowledge sources** | `contoso-catalog-ks`, of kind *Azure Blob* |
+| **Agentic retrieval** → **Knowledge bases** | `contoso-catalog-kb`, with the source above and *minimal* retrieval reasoning effort |
+| **Search management** → **Indexers** | `contoso-catalog-ks-indexer`, last run *Success* |
+| **Search management** → **Indexes** | `contoso-catalog-ks-index`, with the catalog split into about **10 chunks** |
+
+Notice that you did not create the index, the indexer or the skillset: the knowledge source generated all of them (open **Data sources** and **Skillsets** too). That is the value of the higher-level API.
+
+**2. Query the generated index yourself.** Open **Search management** → **Indexes** → `contoso-catalog-ks-index` → **Search explorer** and search for `Road Bikes`, then `Camping Stoves`, then `Garden Tools`. For the first two the passages of the catalog come back; for the last one nothing relevant does, because the catalog has no such category. That is the raw material `MarketingAgent` gets, and the reason why it does not invent a product.
+
+> ℹ️ The knowledge base is configured with `minimal` retrieval reasoning effort, which accepts search *intents* instead of chat messages. That is why this step queries the index with Search explorer and tests the knowledge base through the agent, which is how it is meant to be consumed.
+
+**3. Look at the agent's tools.** In the Foundry portal → your project → **Agents** → `MarketingAgent`, open its definition. It lists two MCP tools: `marketing-websearch` (the Toolbox) and `contoso-catalog` (the knowledge base, with the `knowledge_base_retrieve` tool). In the playground, ask:
+
+```text
+Customer: Laura Mendez. Favorite category: Camping Stoves.
+```
+
+The agent calls both tools and answers with an event and the stoves of the catalog with their prices. Then ask for `Garden Tools` and notice that it writes the message without recommending any product.
+
+> ⏱️ In the playground, a message takes 15–25 seconds: the agent makes two tool calls (web and catalog) before writing. In the playground you will also see the citation markers (`【8:0†source】`) that Julie removes from the final e-mail.
+
 ### Lab validation
 
 The lab is considered complete when:
@@ -1171,7 +1175,7 @@ The lab is considered complete when:
 | `HTTP 403 ... agents/read` | Julie's identity has no role, or only `Foundry Agent Consumer` | Assign `Foundry User` at the **project** scope and wait ~1 minute |
 | Status `Failed` mentioning `SqlExecutor` | The Fabric SQL connection is not configured | Complete the Fabric permissions section and the Function App settings |
 | Remote build fails with `CS2001` | A local `bin/` or `obj/` was uploaded | The deployer deletes them; do not re-create them between the build and the upload |
-| `HTTP 409 ... The project workspace identity changed during version creation` | The service rejected Julie's new version and waiting does not clear it; her agent record may be stale | Answer `y` when the deployer offers to delete `Julie` and create her again. If `Julie` does not exist yet, check in the Azure portal that the project has a System assigned identity (**Identity**), wait a few minutes and run `dotnet run` again; if it persists, contact support with the request ID that the deployer prints |
+| `HTTP 409 ... The project workspace identity changed during version creation` while uploading Julie, or `HTTP 404 ... Project not found` / `Subdomain does not map to a resource` when you chat with her | The Foundry resource was created again with the name of a deleted one, and hosted agents do not work on it (it can also be a `FoundryProjectEndpoint` that points to a project that does not exist) | Delete the **whole** resource group and run the setup script again: it generates new names. Copy the new values into `appsettings.json`. See [Microsoft Foundry cleanup and redeployment](setup/foundry-troubleshooting.md) |
 | Remote build fails with `MSB3030` | The project references a subfolder that is not uploaded (for example `Properties/`) | Remove the leftover files generated by `dotnet new web` |
 | `NU1605` package downgrade | `Azure.AI.Projects 2.1.0-beta.4` from the quickstart | Use `3.0.0-beta.2` in both projects |
 | `CS8802` multiple entry points | `JulieHosted` nested inside `JulieDeployer` | Keep `JulieHosted` as a sibling folder |

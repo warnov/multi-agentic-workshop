@@ -49,9 +49,9 @@
 		- [Passo 2: Garantir que as permissões do Fabric estão configuradas](#passo-2-garantir-que-as-permissões-do-fabric-estão-configuradas)
 		- [Passo 3: Dar ao seu usuário as funções do Foundry IQ](#passo-3-dar-ao-seu-usuário-as-funções-do-foundry-iq)
 		- [Passo 4: Implantar e executar a Julie](#passo-4-implantar-e-executar-a-julie)
-		- [Passo 5: Verificar a atribuição de função](#passo-5-verificar-a-atribuição-de-função)
-		- [Passo 6: Explorar a base de conhecimento](#passo-6-explorar-a-base-de-conhecimento)
-		- [Passo 7: Testar o fluxo end-to-end](#passo-7-testar-o-fluxo-end-to-end)
+		- [Passo 5: Testar o fluxo end-to-end](#passo-5-testar-o-fluxo-end-to-end)
+		- [Passo 6: Verificar a atribuição de função](#passo-6-verificar-a-atribuição-de-função)
+		- [Passo 7: Explorar a base de conhecimento](#passo-7-explorar-a-base-de-conhecimento)
 		- [Validação do laboratório](#validação-do-laboratório)
 	- [Solução de problemas](#solução-de-problemas)
 	- [Challenges](#challenges)
@@ -808,8 +808,8 @@ A ferramenta que o agente enxerga se chama `knowledge_base_retrieve`, a que o Fo
 O Foundry IQ adiciona um recurso cobrado ao laboratório, e você escolhe a camada dele ao implantar:
 
 ```bash
-pwsh ./deploy.ps1 -TenantName "<seu-tenant-temporario>"                      # basic (padrão)
-pwsh ./deploy.ps1 -TenantName "<seu-tenant-temporario>" -SearchSku free      # sem custo, mas com uma pegadinha
+pwsh ./deploy.ps1                      # basic (padrão)
+pwsh ./deploy.ps1 -SearchSku free      # sem custo, mas com uma pegadinha
 ```
 
 | `searchSku` | Custo | Notas |
@@ -1021,48 +1021,11 @@ Saída esperada:
 
 > 💡 As linhas do Foundry IQ se repetem em toda execução, e isso é intencional: se você editar o `product-catalog.md`, a próxima execução o envia e o reindexa, de modo que o agente vê a mudança sem nenhum outro passo. O tamanho do arquivo e o número de chunks podem variar um pouco conforme as quebras de linha do arquivo (um checkout no Windows usa CRLF).
 
-### Passo 5: Verificar a atribuição de função
+Quando você vir `=== Chat with Julie (type 'exit' to quit) ===`, a implantação terminou e a Julie aguarda a primeira mensagem. **Deixe o chat aberto**: o próximo passo o testa.
 
-```bash
-az role assignment list \
-  --scope "/subscriptions/<sub>/resourceGroups/rg-contoso-retail/providers/Microsoft.CognitiveServices/accounts/ais-contosoretail-<suffix>/projects/aip-contosoretail-<suffix>" \
-  --query "[?roleDefinitionName=='Foundry User'].{principal:principalId, role:roleDefinitionName}" -o table
-```
+### Passo 5: Testar o fluxo end-to-end
 
-O `principal_id` da Julie precisa aparecer na lista. Se não aparecer, execute o comando `az role assignment create` da seção anterior.
-
-### Passo 6: Explorar a base de conhecimento
-
-Antes de testar o fluxo completo, veja o que o Foundry IQ construiu a partir do catálogo. Este é o melhor momento para entender o que o agente vai "enxergar".
-
-**1. Veja no portal do Azure.** Abra o grupo de recursos → o serviço de busca `srch-contosoretail-<suffix>` (tipo *Foundry IQ (Azure AI Search)*) e confira:
-
-| Onde no portal | O que você deve ver |
-|---|---|
-| **Agentic retrieval** → **Knowledge sources** | `contoso-catalog-ks`, do tipo *Azure Blob* |
-| **Agentic retrieval** → **Knowledge bases** | `contoso-catalog-kb`, com a fonte acima e reasoning effort de recuperação *minimal* |
-| **Search management** → **Indexers** | `contoso-catalog-ks-indexer`, última execução *Success* |
-| **Search management** → **Indexes** | `contoso-catalog-ks-index`, com o catálogo dividido em cerca de **10 chunks** |
-
-Repare que você não criou o índice, o indexer nem o skillset: a knowledge source gerou todos eles (abra também **Data sources** e **Skillsets**). Esse é o valor da API de nível mais alto.
-
-**2. Consulte você mesmo o índice gerado.** Abra **Search management** → **Indexes** → `contoso-catalog-ks-index` → **Search explorer** e pesquise `Road Bikes`, depois `Camping Stoves`, depois `Garden Tools`. Nas duas primeiras voltam as passagens do catálogo; na última não volta nada relevante, porque o catálogo não tem essa categoria. Essa é a matéria-prima que o `MarketingAgent` recebe, e o motivo pelo qual ele não inventa um produto.
-
-> ℹ️ A knowledge base está configurada com reasoning effort de recuperação `minimal`, que aceita *intenções* de busca em vez de mensagens de chat. Por isso este passo consulta o índice com o Search explorer e o próximo testa a knowledge base através do agente, que é a forma como ela foi pensada para ser consumida.
-
-**3. Veja as ferramentas do agente.** No portal do Foundry → seu projeto → **Agents** → `MarketingAgent`, abra a definição dele. Ela lista duas ferramentas MCP: `marketing-websearch` (o Toolbox) e `contoso-catalog` (a knowledge base, com a ferramenta `knowledge_base_retrieve`). No playground, pergunte:
-
-```text
-Cliente: Laura Mendez. Categoria favorita: Camping Stoves.
-```
-
-O agente chama as duas ferramentas e responde com um evento e os fogões de camping do catálogo com seus preços. Depois pergunte por `Garden Tools` e repare que ele escreve a mensagem sem recomendar nenhum produto.
-
-> ⏱️ No playground, uma mensagem leva 15–25 segundos: o agente faz duas chamadas de ferramenta (web e catálogo) antes de escrever. No playground você também verá os marcadores de citação (`【8:0†source】`) que a Julie remove do e-mail final.
-
-### Passo 7: Testar o fluxo end-to-end
-
-Escreva um prompt descrevendo o segmento de clientes para a campanha. Por exemplo:
+Com o chat aberto, escreva um prompt descrevendo o segmento de clientes para a campanha. Por exemplo:
 
 ```text
 Crie uma campanha para clientes que compraram bicicletas
@@ -1133,6 +1096,47 @@ Com `JULIE_DATA_MODE=real` a mesma situação falha em vez de continuar, com sta
 
 > ⏱️ Cada cliente leva cerca de 15–25 segundos, porque o `MarketingAgent` chama o Web Search e o catálogo antes de escrever. Um segmento com muitos clientes leva proporcionalmente mais tempo: o laço é sequencial.
 
+### Passo 6: Verificar a atribuição de função
+
+Digite `exit` para fechar o chat. A campanha que você acabou de obter já comprova que a função está funcionando (sem ela, a Julie recebe `403` em `agents/read`); este passo permite ver a atribuição em si.
+
+```bash
+az role assignment list \
+  --scope "/subscriptions/<sub>/resourceGroups/rg-contoso-retail/providers/Microsoft.CognitiveServices/accounts/ais-contosoretail-<suffix>/projects/aip-contosoretail-<suffix>" \
+  --query "[?roleDefinitionName=='Foundry User'].{principal:principalId, role:roleDefinitionName}" -o table
+```
+
+O `principal_id` da Julie precisa aparecer na lista. Se não aparecer, execute o comando `az role assignment create` de [Identidade e permissões do agente hospedado](#identidade-e-permissões-do-agente-hospedado).
+
+### Passo 7: Explorar a base de conhecimento
+
+Agora que o fluxo funciona, veja o que o Foundry IQ construiu a partir do catálogo. Isto é o que o agente "enxerga" quando escreve cada mensagem.
+
+**1. Veja no portal do Azure.** Abra o grupo de recursos → o serviço de busca `srch-contosoretail-<suffix>` (tipo *Foundry IQ (Azure AI Search)*) e confira:
+
+| Onde no portal | O que você deve ver |
+|---|---|
+| **Agentic retrieval** → **Knowledge sources** | `contoso-catalog-ks`, do tipo *Azure Blob* |
+| **Agentic retrieval** → **Knowledge bases** | `contoso-catalog-kb`, com a fonte acima e reasoning effort de recuperação *minimal* |
+| **Search management** → **Indexers** | `contoso-catalog-ks-indexer`, última execução *Success* |
+| **Search management** → **Indexes** | `contoso-catalog-ks-index`, com o catálogo dividido em cerca de **10 chunks** |
+
+Repare que você não criou o índice, o indexer nem o skillset: a knowledge source gerou todos eles (abra também **Data sources** e **Skillsets**). Esse é o valor da API de nível mais alto.
+
+**2. Consulte você mesmo o índice gerado.** Abra **Search management** → **Indexes** → `contoso-catalog-ks-index` → **Search explorer** e pesquise `Road Bikes`, depois `Camping Stoves`, depois `Garden Tools`. Nas duas primeiras voltam as passagens do catálogo; na última não volta nada relevante, porque o catálogo não tem essa categoria. Essa é a matéria-prima que o `MarketingAgent` recebe, e o motivo pelo qual ele não inventa um produto.
+
+> ℹ️ A knowledge base está configurada com reasoning effort de recuperação `minimal`, que aceita *intenções* de busca em vez de mensagens de chat. Por isso este passo consulta o índice com o Search explorer e testa a knowledge base através do agente, que é a forma como ela foi pensada para ser consumida.
+
+**3. Veja as ferramentas do agente.** No portal do Foundry → seu projeto → **Agents** → `MarketingAgent`, abra a definição dele. Ela lista duas ferramentas MCP: `marketing-websearch` (o Toolbox) e `contoso-catalog` (a knowledge base, com a ferramenta `knowledge_base_retrieve`). No playground, pergunte:
+
+```text
+Cliente: Laura Mendez. Categoria favorita: Camping Stoves.
+```
+
+O agente chama as duas ferramentas e responde com um evento e os fogões de camping do catálogo com seus preços. Depois pergunte por `Garden Tools` e repare que ele escreve a mensagem sem recomendar nenhum produto.
+
+> ⏱️ No playground, uma mensagem leva 15–25 segundos: o agente faz duas chamadas de ferramenta (web e catálogo) antes de escrever. No playground você também verá os marcadores de citação (`【8:0†source】`) que a Julie remove do e-mail final.
+
 ### Validação do laboratório
 
 O laboratório é considerado completo quando:
@@ -1174,7 +1178,7 @@ O laboratório é considerado completo quando:
 | `HTTP 403 ... agents/read` | A identidade da Julie não tem função, ou só tem `Foundry Agent Consumer` | Atribua `Foundry User` no escopo do **projeto** e aguarde ~1 minuto |
 | Status `Failed` mencionando `SqlExecutor` | O Fabric SQL não está configurado **e** `JULIE_DATA_MODE=real` | Complete a seção do Fabric, ou volte para `auto` para manter o laboratório funcionando |
 | O build remoto falha com `CS2001` | Um `bin/` ou `obj/` local foi enviado | O deployer os apaga; não os recrie entre a compilação e o envio |
-| `HTTP 409 ... The project workspace identity changed during version creation` | O serviço rejeitou a nova versão da Julie e esperar não resolve; o registro do agente dela pode estar desatualizado | Responda `s` quando o deployer oferecer apagar a `Julie` e criá-la novamente. Se a `Julie` ainda não existir, verifique no portal do Azure se o projeto tem uma identidade atribuída pelo sistema (**Identidade**), aguarde alguns minutos e execute `dotnet run` de novo; se persistir, entre em contato com o suporte com o ID da solicitação que o deployer imprime |
+| `HTTP 409 ... The project workspace identity changed during version creation` ao enviar a Julie, ou `HTTP 404 ... Project not found` / `Subdomain does not map to a resource` ao conversar com ela | O recurso do Foundry foi criado de novo com o nome de um excluído e os agentes hospedados não funcionam nele (também pode ser um `FoundryProjectEndpoint` que aponta para um projeto que não existe) | Apague o grupo de recursos **inteiro** e execute o script de setup novamente: ele gera nomes novos. Copie os valores novos para o `appsettings.json`. Veja [Limpeza e reimplantação do Microsoft Foundry](setup/solucao-de-problemas-foundry.md) |
 | O build remoto falha com `MSB3030` | O projeto referencia uma subpasta que não é enviada (por exemplo `Properties/`) | Remova os arquivos remanescentes gerados por `dotnet new web` |
 | `NU1605` package downgrade | `Azure.AI.Projects 2.1.0-beta.4` do quickstart | Use `3.0.0-beta.2` nos dois projetos |
 | `CS8802` múltiplos pontos de entrada | `JulieHosted` aninhado dentro de `JulieDeployer` | Mantenha o `JulieHosted` como pasta irmã |
