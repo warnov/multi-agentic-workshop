@@ -463,10 +463,31 @@ julieDefinition.EnvironmentVariables.Add("AZURE_AI_MODEL_DEPLOYMENT_NAME", model
 // auto lets Julie fall back to clearly marked demo customers when Fabric SQL is missing.
 julieDefinition.EnvironmentVariables.Add("JULIE_DATA_MODE", config["JulieDataMode"] ?? "auto");
 
-ProjectsAgentVersion julieVersion = await agentsClient.CreateAgentVersionFromCodeAsync(
-    agentName: julieAgentName,
-    filePath: hostedSourcePath,
-    metadata: new AgentVersionFromCodeMetadata(julieDefinition));
+// Right after the specialists are created, the service may reject the new version with a 409
+// while the project identity is still being updated. It asks to read the agent again and
+// retry, so this waits and retries instead of failing the whole deployment.
+const int maxCreateAttempts = 6;
+ProjectsAgentVersion julieVersion;
+for (var createAttempt = 1; ; createAttempt++)
+{
+    try
+    {
+        julieVersion = await agentsClient.CreateAgentVersionFromCodeAsync(
+            agentName: julieAgentName,
+            filePath: hostedSourcePath,
+            metadata: new AgentVersionFromCodeMetadata(julieDefinition));
+        break;
+    }
+    catch (ClientResultException ex) when (ex.Status == 409
+        && ex.Message.Contains("identity changed", StringComparison.OrdinalIgnoreCase)
+        && createAttempt < maxCreateAttempts)
+    {
+        Console.WriteLine($"[Foundry] The project identity is still being updated (409). Retrying in 20 seconds ({createAttempt}/{maxCreateAttempts - 1})...");
+        await Task.Delay(TimeSpan.FromSeconds(20));
+        try { agentsClient.GetAgent(julieAgentName); }
+        catch (ClientResultException notFound) when (notFound.Status == 404) { }
+    }
+}
 
 Console.WriteLine($"[Foundry] Julie version {julieVersion.Version} created. Waiting for provisioning...");
 

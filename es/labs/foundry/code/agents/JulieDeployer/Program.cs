@@ -468,10 +468,31 @@ julieDefinition.EnvironmentVariables.Add("AZURE_AI_MODEL_DEPLOYMENT_NAME", model
 // auto permite a Julie caer a clientes de demostración claramente marcados cuando falta Fabric SQL.
 julieDefinition.EnvironmentVariables.Add("JULIE_DATA_MODE", config["JulieDataMode"] ?? "auto");
 
-ProjectsAgentVersion julieVersion = await agentsClient.CreateAgentVersionFromCodeAsync(
-    agentName: julieAgentName,
-    filePath: hostedSourcePath,
-    metadata: new AgentVersionFromCodeMetadata(julieDefinition));
+// Justo después de crear los especialistas, el servicio puede rechazar la nueva versión con un
+// 409 mientras la identidad del proyecto aún se está actualizando. Pide leer el agente de nuevo
+// y reintentar, así que se espera y se reintenta en lugar de fallar todo el despliegue.
+const int maxCreateAttempts = 6;
+ProjectsAgentVersion julieVersion;
+for (var createAttempt = 1; ; createAttempt++)
+{
+    try
+    {
+        julieVersion = await agentsClient.CreateAgentVersionFromCodeAsync(
+            agentName: julieAgentName,
+            filePath: hostedSourcePath,
+            metadata: new AgentVersionFromCodeMetadata(julieDefinition));
+        break;
+    }
+    catch (ClientResultException ex) when (ex.Status == 409
+        && ex.Message.Contains("identity changed", StringComparison.OrdinalIgnoreCase)
+        && createAttempt < maxCreateAttempts)
+    {
+        Console.WriteLine($"[Foundry] La identidad del proyecto aún se está actualizando (409). Reintentando en 20 segundos ({createAttempt}/{maxCreateAttempts - 1})...");
+        await Task.Delay(TimeSpan.FromSeconds(20));
+        try { agentsClient.GetAgent(julieAgentName); }
+        catch (ClientResultException notFound) when (notFound.Status == 404) { }
+    }
+}
 
 Console.WriteLine($"[Foundry] Versión {julieVersion.Version} de Julie creada. Esperando el aprovisionamiento...");
 

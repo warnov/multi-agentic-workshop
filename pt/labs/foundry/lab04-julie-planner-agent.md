@@ -1174,6 +1174,7 @@ O laboratório é considerado completo quando:
 | `HTTP 403 ... agents/read` | A identidade da Julie não tem função, ou só tem `Foundry Agent Consumer` | Atribua `Foundry User` no escopo do **projeto** e aguarde ~1 minuto |
 | Status `Failed` mencionando `SqlExecutor` | O Fabric SQL não está configurado **e** `JULIE_DATA_MODE=real` | Complete a seção do Fabric, ou volte para `auto` para manter o laboratório funcionando |
 | O build remoto falha com `CS2001` | Um `bin/` ou `obj/` local foi enviado | O deployer os apaga; não os recrie entre a compilação e o envio |
+| `HTTP 409 ... The project workspace identity changed during version creation` | Logo após criar ou recriar os especialistas, a identidade do projeto ainda estava sendo atualizada | O deployer tenta novamente sozinho (cinco vezes, com 20 segundos entre as tentativas). Se mesmo assim falhar, aguarde alguns minutos e execute `dotnet run` de novo |
 | O build remoto falha com `MSB3030` | O projeto referencia uma subpasta que não é enviada (por exemplo `Properties/`) | Remova os arquivos remanescentes gerados por `dotnet new web` |
 | `NU1605` package downgrade | `Azure.AI.Projects 2.1.0-beta.4` do quickstart | Use `3.0.0-beta.2` nos dois projetos |
 | `CS8802` múltiplos pontos de entrada | `JulieHosted` aninhado dentro de `JulieDeployer` | Mantenha o `JulieHosted` como pasta irmã |
