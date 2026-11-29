@@ -9,6 +9,15 @@ This file is intentionally **English-only and not duplicated** under `en/`, `es/
 `pt/`: unlike the lab documents, it targets maintainers/architects rather than
 workshop attendees.
 
+## [Docs] — 2026-11-29: the guides describe only the current design
+
+The workshop is meant to read as current, not as a history of how it evolved, so the
+Lab 4 guide (en, es, pt) no longer carries notes about earlier versions: the removed
+`JulieAgent.cs` file, the old/new comparison table, the earlier workflow version that
+invented recipients, and the comparisons with Grounding with Bing Search. The
+Toolbox description created by `JulieDeployer` no longer mentions it either. The
+Spanish deck notes got the same treatment. History belongs in this file.
+
 ## [Naming] — 2026-11-29: `JulieAgent` and `AndersAgent` become `JulieDeployer` and `AndersDeployer`
 
 The two console apps that provision the agents and chat with them were named like
@@ -25,8 +34,7 @@ deployer"). Applied identically across `en/`, `es/`, `pt/`.
   `README`, `setup.md`, `codespaces-setup.md`, the `assign-role.sh` comment and the
   Bicep comments, plus the Spanish deck notes.
 - Left unchanged on purpose: the older entries in this file keep the names they had at
-  the time, and the Lab 4 note about the removed `JulieAgent.cs` still refers to that
-  historical file.
+  the time.
 - Checked: every changed file equals its original except for the renamed names, the
   three solutions build, and the Bicep templates compile to the same ARM output. In an
   existing clone, after pulling you can delete the old `JulieAgent/` and `AndersAgent/`

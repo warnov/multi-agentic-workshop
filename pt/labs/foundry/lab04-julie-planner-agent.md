@@ -116,7 +116,7 @@ O Foundry administra o runtime hospedado, a identidade, as versões, o endpoint 
 
 Além das ferramentas embutidas diretamente na definição de um agente (o padrão que o Anders usa com `OpenAPITool`), o Foundry oferece um segundo modelo: um **Toolbox** que centraliza um conjunto de ferramentas atrás de um único endpoint compatível com **MCP** (Model Context Protocol), um padrão aberto para expor ferramentas a agentes de IA.
 
-O `MarketingAgent` usa esse modelo para sua ferramenta de **Web Search**: em vez de uma conexão com chave (como exigia o Grounding with Bing Search), o agente se conecta ao endpoint MCP de um Toolbox através de `McpTool` + `AsProjectTool` — o mesmo mecanismo genérico que você usaria para se conectar a qualquer servidor MCP externo.
+O `MarketingAgent` usa esse modelo para sua ferramenta de **Web Search**: o agente se conecta ao endpoint MCP de um Toolbox através de `McpTool` + `AsProjectTool` — o mesmo mecanismo genérico que você usaria para se conectar a qualquer servidor MCP externo.
 
 Isso habilita um terceiro padrão de integração, além dos de Workflow Agents e Hosted Agents:
 
@@ -255,8 +255,6 @@ pt/labs/foundry/code/agents/
     ├── hosted.csproj
     └── appsettings.json
 ```
-
-> 🔎 O `JulieAgent.cs`, que continha a definição do workflow em CSDL YAML, **não existe mais**. O trabalho dele agora é feito pelo `JulieHosted/Program.cs`.
 
 > ⚠️ O `JulieHosted` é deliberadamente irmão do `JulieDeployer`, não uma subpasta. Se estivesse aninhado, o `.csproj` pai absorveria as suas fontes e a compilação falharia com `CS8802` (múltiplos pontos de entrada).
 
@@ -554,18 +552,18 @@ return new DeclarativeAgentDefinition(modelDeployment)
 
 ### Julie (hospedada)
 
-A Julie **não tem instruções nem modelo próprios**. Esse é justamente o sentido da mudança: a orquestração é o grafo, não um prompt. O trabalho do modelo acontece dentro de `SqlAgent` e `MarketingAgent`, cada um com a sua própria implantação e as suas ferramentas.
+A Julie **não tem instruções nem modelo próprios**: a orquestração é o grafo, não um prompt. O trabalho do modelo acontece dentro de `SqlAgent` e `MarketingAgent`, cada um com a sua própria implantação e as suas ferramentas.
 
-O que antes era um prompt longo cheio de "primeiro chame isto, depois aquilo" agora é o formato do grafo mais um nó de código:
+Em vez de um prompt longo cheio de "primeiro chame isto, depois aquilo", a orquestração é o formato do grafo mais um nó de código:
 
-| Antes (YAML de workflow / ferramentas) | Agora (workflow do Agent Framework) |
+| Aspecto | Como a Julie resolve |
 |---|---|
-| A ordem, escrita em prosa ou em ações YAML | A ordem são as arestas do grafo |
-| Um modelo decide se obedece | O runtime executa as arestas |
-| O formato de saída é pedido no prompt | A saída é montada pelo `WriteCampaign` em C# |
-| Podia inventar destinatários | Não pode: o laço só percorre linhas que vieram do SQL |
+| Ordem | As arestas do grafo |
+| Quem faz cumprir | O runtime executa as arestas |
+| Formato de saída | Montado pelo `WriteCampaign` em C# |
+| Destinatários | Não podem ser inventados: o laço só percorre linhas que vieram do SQL |
 
-O problema das alucinações desaparece por construção. A antiga versão workflow inventava destinatários como *John Doe* e *Jane Smith* quando o SQL não devolvia nada; aqui o laço não tem nada para percorrer, então a campanha volta vazia e com uma nota.
+Inventar destinatários é impossível por construção: quando o SQL não devolve nada, o laço não tem nada para percorrer, então a campanha volta vazia e com uma nota.
 
 ## Toolbox, Web Search e MCP: como o MarketingAgent busca
 
@@ -597,12 +595,11 @@ No SDK .NET isso se reflete em **duas famílias de tipos distintas**:
 
 `WebSearchToolboxTool` é a ferramenta que adicionamos ao Toolbox do `MarketingAgent`. É o motor de busca web **já disponível em caráter geral (GA)** do Microsoft Foundry, administrado inteiramente pela Microsoft:
 
-- **Não exige nenhum recurso externo**: diferente do Grounding with Bing Search (que exigia criar uma conta `Microsoft.Bing/accounts` e uma conexão com chave de API, como fazia a versão anterior deste laboratório), o Web Search não precisa de nenhuma conta, conexão nem credencial própria — a Microsoft gerencia o recurso subjacente por você.
-- **Ainda tem custo**: mesmo sem exigir provisionamento, o Web Search é cobrado da mesma forma que o Grounding with Bing Search (são o mesmo motor por trás). Não precisar criar um recurso não significa que seja gratuito.
-- **É a recomendação oficial da Microsoft** para substituir o Grounding with Bing Search em novos projetos.
-- **Só existe como `ToolboxTool`**: ainda não há um `WebSearchTool` direto para agentes de prompt no SDK — por isso essa mudança exigiu introduzir um Toolbox, e não foi uma simples troca do tipo de ferramenta.
+- **Não exige nenhum recurso externo**: o Web Search não precisa de nenhuma conta, conexão nem credencial própria — a Microsoft gerencia o recurso subjacente por você.
+- **Ainda tem custo**: mesmo sem exigir provisionamento, o Web Search é cobrado. Não precisar criar um recurso não significa que seja gratuito.
+- **Só existe como `ToolboxTool`**: ainda não há um `WebSearchTool` direto para agentes de prompt no SDK — por isso o `MarketingAgent` o acessa através de um Toolbox.
 
-> 💡 O [**Web IQ**](https://aka.ms/WebIQLearn) é o conjunto de APIs de busca e grounding web da Microsoft. Já está disponível para clientes do Azure (sujeito aos seus termos de uso), mas exige uma assinatura paga (os créditos do Azure não se aplicam) e seu consumo é cobrado à parte. A ferramenta Web Search do Foundry só o usa quando é adicionada diretamente a um agente; o Toolbox deste lab usa o Grounding with Bing Search, então aqui não é necessário nenhum recurso do Web IQ.
+> 💡 O [**Web IQ**](https://aka.ms/WebIQLearn) é o conjunto de APIs de busca e grounding web da Microsoft. Já está disponível para clientes do Azure (sujeito aos seus termos de uso), mas exige uma assinatura paga (os créditos do Azure não se aplicam) e seu consumo é cobrado à parte. A ferramenta Web Search do Foundry só o usa quando é adicionada diretamente a um agente; este lab adiciona o Web Search através de um Toolbox, então aqui não é necessário nenhum recurso do Web IQ.
 
 ### MCP: o protocolo que conecta o agente ao Toolbox
 
@@ -911,7 +908,7 @@ Duas coisas vale a pena saber:
 | `Foundry User` | data actions `Microsoft.CognitiveServices/*` | ✅ Sim |
 
 - A função precisa ser atribuída no escopo do **projeto** (`.../accounts/<conta>/projects/<projeto>`). Atribuí-la somente no escopo da conta não foi suficiente na prática.
-- O `principal_id` **muda toda vez que o objeto agente é apagado e recriado**, que é exatamente o que acontece ao migrar a Julie de `workflow` para `hosted`.
+- O `principal_id` **muda toda vez que o objeto agente é apagado e recriado**.
 
 Por causa desse último ponto, **o deployer faz a atribuição ele mesmo** em cada execução, logo após a Julie ficar ativa:
 

@@ -116,7 +116,7 @@ Foundry manages the hosted runtime, identity, version, endpoint, and operational
 
 Besides tools embedded directly in an agent's definition (the pattern Anders uses with `OpenAPITool`), Foundry offers a second model: a **Toolbox** that centralizes a set of tools behind a single endpoint compatible with **MCP** (Model Context Protocol), an open standard for exposing tools to AI agents.
 
-`MarketingAgent` uses this model for its **Web Search** tool: instead of a key-based connection (as Grounding with Bing Search required), the agent connects to a Toolbox's MCP endpoint via `McpTool` + `AsProjectTool` — the same generic mechanism you'd use to connect to any external MCP server.
+`MarketingAgent` uses this model for its **Web Search** tool: the agent connects to a Toolbox's MCP endpoint via `McpTool` + `AsProjectTool` — the same generic mechanism you'd use to connect to any external MCP server.
 
 This enables a third integration pattern, alongside those of Workflow Agents and Hosted Agents:
 
@@ -255,8 +255,6 @@ en/labs/foundry/code/agents/
     ├── hosted.csproj
     └── appsettings.json
 ```
-
-> 🔎 `JulieAgent.cs`, which used to hold the CSDL YAML workflow definition, **no longer exists**. Its job is now done by `JulieHosted/Program.cs`.
 
 > ⚠️ `JulieHosted` is deliberately a sibling of `JulieDeployer`, not a subfolder. If it were nested, the parent `.csproj` would absorb its sources and the build would fail with `CS8802` (multiple entry points).
 
@@ -550,18 +548,18 @@ return new DeclarativeAgentDefinition(modelDeployment)
 
 ### Julie (hosted)
 
-Julie has **no instructions and no model of her own**. That is the point of the change: the orchestration is the graph, not a prompt. The model work happens inside `SqlAgent` and `MarketingAgent`, each with its own deployment and tools.
+Julie has **no instructions and no model of her own**: the orchestration is the graph, not a prompt. The model work happens inside `SqlAgent` and `MarketingAgent`, each with its own deployment and tools.
 
-What used to be a long prompt full of "first call this, then call that" is now the shape of the graph plus one node of code:
+Instead of a long prompt full of "first call this, then call that", the orchestration is the shape of the graph plus one node of code:
 
-| Old (workflow YAML / tools) | New (Agent Framework workflow) |
+| Concern | How Julie handles it |
 |---|---|
-| Order written in prose or YAML actions | Order is the edges of the graph |
-| A model decides whether to obey | The runtime executes the edges |
-| Output format asked for in the prompt | Output built by `WriteCampaign` in C# |
-| Could invent recipients | Cannot: the loop only iterates rows that came from SQL |
+| Order | The edges of the graph |
+| Who enforces it | The runtime executes the edges |
+| Output format | Built by `WriteCampaign` in C# |
+| Recipients | Cannot be invented: the loop only iterates rows that came from SQL |
 
-The anti-hallucination problem disappears by construction. The old workflow version invented recipients such as *John Doe* and *Jane Smith* when SQL returned nothing; here the loop has nothing to iterate, so the campaign comes back empty with a note.
+Inventing recipients is impossible by construction: when SQL returns nothing, the loop has nothing to iterate, so the campaign comes back empty with a note.
 
 ## Toolbox, Web Search, and MCP: how MarketingAgent searches
 
@@ -593,12 +591,11 @@ In the .NET SDK this shows up as **two distinct type families**:
 
 `WebSearchToolboxTool` is the tool we added to `MarketingAgent`'s Toolbox. It is Microsoft Foundry's **generally available (GA)** web search engine, fully managed by Microsoft:
 
-- **Requires no external resource**: unlike Grounding with Bing Search (which required creating a `Microsoft.Bing/accounts` account and an API-key connection, as the previous version of this lab did), Web Search needs no account, connection, or additional credential of its own — Microsoft manages the underlying resource for you.
-- **Still has a cost**: even though it requires no provisioning, Web Search is billed the same way as Grounding with Bing Search (they're the same engine under the hood). Not needing to create a resource doesn't mean it's free.
-- **It's Microsoft's official recommendation** for replacing Grounding with Bing Search in new projects.
-- **Only exists as a `ToolboxTool`**: there is no (yet) direct `WebSearchTool` for prompt agents in the SDK — that's why this change required introducing a Toolbox, and wasn't a simple tool-type swap.
+- **Requires no external resource**: Web Search needs no account, connection, or additional credential of its own — Microsoft manages the underlying resource for you.
+- **Still has a cost**: even though it requires no provisioning, Web Search is billed. Not needing to create a resource doesn't mean it's free.
+- **Only exists as a `ToolboxTool`**: there is no (yet) direct `WebSearchTool` for prompt agents in the SDK — that's why `MarketingAgent` reaches it through a Toolbox.
 
-> 💡 [**Web IQ**](https://aka.ms/WebIQLearn) is Microsoft's suite of web search and grounding APIs. It is now available to Azure customers (subject to its terms of use), but it requires a paid subscription (Azure credits do not apply) and its usage is billed separately. Foundry's Web Search tool uses it only when added directly to an agent; the Toolbox in this lab uses Grounding with Bing Search, so no Web IQ resource is needed here.
+> 💡 [**Web IQ**](https://aka.ms/WebIQLearn) is Microsoft's suite of web search and grounding APIs. It is now available to Azure customers (subject to its terms of use), but it requires a paid subscription (Azure credits do not apply) and its usage is billed separately. Foundry's Web Search tool uses it only when added directly to an agent; this lab adds Web Search through a Toolbox, so no Web IQ resource is needed here.
 
 ### MCP: the protocol that connects the agent with the Toolbox
 
@@ -907,7 +904,7 @@ Two things are worth knowing:
 | `Foundry User` | `Microsoft.CognitiveServices/*` data actions | ✅ Yes |
 
 - The role must be assigned at the **project** scope (`.../accounts/<account>/projects/<project>`). Assigning it only at the account scope was not enough in practice.
-- The `principal_id` **changes every time the agent object is deleted and recreated**, which is exactly what happens when you migrate Julie from `workflow` to `hosted`.
+- The `principal_id` **changes every time the agent object is deleted and recreated**.
 
 Because of that last point, **the deployer performs the assignment itself** on every run, right after Julie becomes active:
 

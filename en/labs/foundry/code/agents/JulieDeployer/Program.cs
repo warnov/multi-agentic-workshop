@@ -192,7 +192,7 @@ catch (ClientResultException ex) when (ex.Status == 404)
     await toolboxesClient.CreateVersionAsync(
         marketingToolboxName,
         tools: new List<ToolboxTool> { new WebSearchToolboxTool() },
-        description: "Web Search for MarketingAgent (replaces Grounding with Bing Search)");
+        description: "Web Search for MarketingAgent");
     Console.WriteLine($"[Foundry] Toolbox '{marketingToolboxName}' created.");
 }
 
