@@ -80,6 +80,9 @@ GitHub Codespaces proporciona un entorno de desarrollo completo en la nube, pre-
 
 > **¿Reutilizas un Codespace?** Ejecuta **Codespaces: Rebuild Container** desde la paleta de comandos para cargar la imagen de .NET 10. En Azure Cloud Shell, comprueba primero el SDK instalado desde la carpeta de Foundry; si no está disponible .NET 10, usa Codespaces o el entorno local.
 
+> [!NOTE]
+> **Los comandos de esta guía están escritos para bash.** La terminal de Codespaces es un shell bash (Linux), así que puedes copiarlos y pegarlos tal cual. Los scripts de PowerShell (`.ps1`) se lanzan desde esa misma terminal bash con `pwsh`, por lo que nunca necesitas cambiar de shell. Si usas Azure Cloud Shell, selecciona el entorno **Bash**.
+
 Abre la terminal integrada con <kbd>Ctrl</kbd>+<kbd>`</kbd> (o **Terminal → New Terminal**) y ejecuta los tres comandos siguientes para confirmar que todo está instalado:
 
 ```bash
@@ -299,20 +302,35 @@ Confirma que todos los recursos se crearon correctamente:
 az resource list --resource-group rg-contoso-retail --output table
 ```
 
-El resultado debe incluir estos recursos:
+Debes ver **seis recursos**, todos con `Succeeded` en la columna **Status**. La salida se parece a esta (tu `{suffix}` será distinto y el orden de las filas puede variar):
 
-| Recurso             | Nombre                          | Descripción |
-| ------------------- | ------------------------------- | ----------- |
-| Storage Account     | `stcontosoretail{suffix}`       | Almacenamiento para la Function App |
-| App Service Plan    | `asp-contosoretail-{suffix}`    | Plan de hosting Flex Consumption |
-| Function App        | `func-contosoretail-{suffix}`   | API de Contoso Retail (.NET 10, dotnet-isolated) |
-| Foundry Resource    | `ais-contosoretail-{suffix}`    | AI Services + proyectos Foundry con GPT-5.1 |
-| Foundry Project     | `aip-contosoretail-{suffix}`    | Proyecto de trabajo en Foundry |
-| Servicio de búsqueda (Foundry IQ) | `srch-contosoretail-{suffix}` | Sirve el catálogo de productos a `MarketingAgent` (Lab 4) |
+```text
+Name                                             ResourceGroup      Location    Type                                           Status
+-----------------------------------------------  -----------------  ----------  ---------------------------------------------  ---------
+srch-contosoretail-x7k2q                         rg-contoso-retail  eastus      Microsoft.Search/searchServices                Succeeded
+ais-contosoretail-x7k2q                          rg-contoso-retail  eastus      Microsoft.CognitiveServices/accounts           Succeeded
+stcontosoretailx7k2q                             rg-contoso-retail  eastus      Microsoft.Storage/storageAccounts              Succeeded
+asp-contosoretail-x7k2q                          rg-contoso-retail  eastus      Microsoft.Web/serverFarms                      Succeeded
+func-contosoretail-x7k2q                         rg-contoso-retail  eastus      Microsoft.Web/sites                            Succeeded
+ais-contosoretail-x7k2q/aip-contosoretail-x7k2q  rg-contoso-retail  eastus      Microsoft.CognitiveServices/accounts/projects  Succeeded
+```
+
+Qué es cada fila:
+
+| Nombre                                                | Tipo                                            | Descripción |
+| ----------------------------------------------------- | ----------------------------------------------- | ----------- |
+| `srch-contosoretail-{suffix}`                         | `Microsoft.Search/searchServices`               | Servicio de búsqueda (Foundry IQ): sirve el catálogo de productos a `MarketingAgent` (Lab 4) |
+| `ais-contosoretail-{suffix}`                          | `Microsoft.CognitiveServices/accounts`          | Recurso de Foundry: AI Services + proyectos Foundry con GPT-5.1 |
+| `stcontosoretail{suffix}`                             | `Microsoft.Storage/storageAccounts`             | Almacenamiento para la Function App |
+| `asp-contosoretail-{suffix}`                          | `Microsoft.Web/serverFarms`                     | Plan de hosting Flex Consumption |
+| `func-contosoretail-{suffix}`                         | `Microsoft.Web/sites`                           | API de Contoso Retail (.NET 10, dotnet-isolated) |
+| `ais-contosoretail-{suffix}/aip-contosoretail-{suffix}` | `Microsoft.CognitiveServices/accounts/projects` | Proyecto de Foundry (aparece como hijo del recurso de Foundry): tu proyecto de trabajo en Foundry |
+
+> **Nota:** Los despliegues de modelos (`gpt-deployment` con GPT-5.1 y `embedding-deployment`) pertenecen al recurso de Foundry y no aparecen en esta lista. Para comprobarlos, ejecuta `az cognitiveservices account deployment list --resource-group rg-contoso-retail --name ais-contosoretail-{suffix} --output table`.
 
 > **Nota:** El Toolbox de Web Search y la base de conocimiento de Foundry IQ que usa `MarketingAgent` no aparecen aquí: no son recursos ARM, se crean automáticamente al ejecutar `JulieDeployer` (llamada de data-plane, igual que la creación de agentes).
 
-> **Nota:** El `{suffix}` es un identificador único de 5 caracteres generado automáticamente a partir del número de tenant que suministraste. Esto garantiza que los nombres de recursos no colisionen entre participantes.
+> **Nota:** El `{suffix}` es un identificador único de 5 caracteres generado automáticamente a partir del ID de tu suscripción. Esto garantiza que los nombres de recursos no colisionen entre participantes.
 
 ---
 

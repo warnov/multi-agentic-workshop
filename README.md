@@ -26,6 +26,7 @@ For a historical record of substantial engineering changes to this workshop (e.g
 - 🇨🇱 Octavio Carcamo – AIBS Architect
 - 🇲🇽 Alejandro Vargas – Security Architect
 - 🇲🇽 Jesús Hernández – Data & AI Architect
-- 🇨🇴 Oscar Gutiérrez – C&AI Architect
+- 🇨🇴 Oscar Gutiérrez – Infrastructure Architect
 - us Sergio Plascencia Schaefer - AIBS Architect
+- 🇲🇽 [Omar Aviles](https://github.com/oaviles) – C&AI Architect
 - 🇨🇴 [Walter Novoa](https://github.com/warnov) – C&AI Architect
